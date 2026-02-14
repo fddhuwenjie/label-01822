@@ -1,88 +1,55 @@
-# 智能翻译 Chrome 扩展
+# 智能翻译 - Chrome 扩展
 
-## 简介
+功能强大的多语言翻译扩展，支持智能中英互译和整页翻译。
 
-智能翻译是一款 Chrome 浏览器翻译扩展，支持选中文本翻译、整页翻译，覆盖中英日韩等 15+ 语言。
-
-## 安装
+## 快速开始
 
 1. 打开 `chrome://extensions/`
 2. 开启「开发者模式」
 3. 点击「加载已解压的扩展程序」
-4. 选择本文件夹
+4. 选择此文件夹
 
-## 使用方法
+## 功能特性
 
-### 选中翻译
-- 选中文本 → 右键 → 「🌐 翻译选中文本」
-- 或使用快捷键 `Ctrl+Shift+T` (Mac: `Cmd+Shift+T`)
-- 或双击单词
+- 🔄 **智能中英互译**：中文自动翻译成英文，英文自动翻译成中文
+- 🌍 15+ 语言支持
+- 📝 选中文本翻译（双击/右键/快捷键）
+- 📄 整页翻译（支持语言切换）
+- 🎨 浅色/深色/系统主题
+- 📚 历史记录（分类筛选）
+- ⚡ 三级缓存加速
+- 🔧 调试模式
 
-### 整页翻译
-- 点击工具栏图标 → 「翻译整页」
-- 或使用快捷键 `Ctrl+Shift+P` (Mac: `Cmd+Shift+P`)
+## ⚠️ 使用限制
 
-### 弹窗操作
-- 拖拽标题栏移动位置
-- 点击「-」最小化
-- 点击「×」关闭
-- 点击「复制」复制译文
-- 点击弹窗外部关闭
-- 按 ESC 键关闭
+| 限制项 | 说明 |
+|--------|------|
+| 单次翻译 | **最多 500 字符** |
+| 每日请求 | 约 1000 次 |
 
-## 支持语言
+> 超过 500 字符的文本无法翻译，整页翻译时会自动跳过超长段落。
 
-简体中文、繁体中文、英语、日语、韩语、法语、德语、西班牙语、葡萄牙语、俄语、阿拉伯语、意大利语、泰语、越南语
+## 快捷键
 
-## 文件结构
-
-```
-├── manifest.json        # 扩展配置
-├── background/
-│   └── service-worker.js # 后台服务
-├── content/
-│   ├── content.js       # 页面脚本
-│   └── content.css      # 弹窗样式
-├── popup/
-│   ├── popup.html       # 主界面
-│   ├── popup.css        # 界面样式
-│   └── popup.js         # 界面逻辑
-└── assets/icons/        # 图标文件
-```
+- `Ctrl+Shift+T` - 打开翻译弹窗
+- `Ctrl+Shift+P` - 翻译整页
+- 双击单词 - 快速翻译
 
 ## 技术栈
 
 - Chrome Extension Manifest V3
-- 原生 JavaScript
+- MVVM 架构
+- ES6+ JavaScript
+- CSS Variables 主题系统
 - MyMemory Translation API
 
-## 权限说明
+## 文件结构
 
-| 权限 | 用途 |
-|------|------|
-| storage | 存储设置和历史记录 |
-| contextMenus | 右键菜单 |
-| activeTab | 访问当前标签页 |
-| scripting | 注入内容脚本 |
-
-## API 说明
-
-使用 MyMemory Translation API（免费）：
-- 端点：`https://api.mymemory.translated.net/get`
-- 每日限额：1000 次
-- 单次限制：500 字符
-
-## 开发调试
-
-```bash
-# 生成图标
-node assets/icons/generate-icons.js
-
-# 查看日志
-# 1. chrome://extensions/ → Service Worker
-# 2. 网页 F12 → Console
 ```
-
-## License
-
-MIT
+├── manifest.json       # 扩展配置
+├── background/         # 后台服务
+├── content/            # 内容脚本
+├── popup/              # 弹窗界面
+├── core/               # 核心模块（缓存、日志、状态管理）
+└── _locales/           # 国际化
+```

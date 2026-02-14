@@ -1,9 +1,10 @@
 /**
  * Smart Translator - Popup Styles
+ * 使用 CSS 变量实现主题系统
  */
 
 /* ============================================================================
-   CSS Variables
+   CSS 变量
    ============================================================================ */
 
 :root {
@@ -44,7 +45,7 @@
 }
 
 /* ============================================================================
-   Base Styles
+   基础样式
    ============================================================================ */
 
 * {
@@ -70,7 +71,7 @@ body {
 }
 
 /* ============================================================================
-   Header
+   头部
    ============================================================================ */
 
 .header {
@@ -102,7 +103,7 @@ body {
 }
 
 /* ============================================================================
-   Buttons
+   按钮
    ============================================================================ */
 
 .icon-btn {
@@ -175,7 +176,7 @@ body {
 }
 
 /* ============================================================================
-   Views
+   视图
    ============================================================================ */
 
 .view {
@@ -222,7 +223,7 @@ body {
 }
 
 /* ============================================================================
-   Language Selector
+   语言选择器
    ============================================================================ */
 
 .lang-selector {
@@ -242,8 +243,6 @@ body {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .lang-select {
@@ -294,7 +293,7 @@ body {
 }
 
 /* ============================================================================
-   Input Section
+   输入区域
    ============================================================================ */
 
 .input-section {
@@ -343,7 +342,7 @@ body {
 }
 
 /* ============================================================================
-   Translate Button
+   翻译按钮
    ============================================================================ */
 
 .translate-btn {
@@ -379,13 +378,17 @@ body {
   transform: none;
 }
 
+.translate-btn .spin {
+  animation: spin 1s linear infinite;
+}
+
 .translate-btn svg {
   width: 20px;
   height: 20px;
 }
 
 /* ============================================================================
-   Result Section
+   结果区域
    ============================================================================ */
 
 .result-section {
@@ -411,8 +414,6 @@ body {
   font-size: 12px;
   font-weight: 600;
   color: var(--primary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .result-actions {
@@ -428,6 +429,28 @@ body {
   line-height: 1.6;
   word-wrap: break-word;
   white-space: pre-wrap;
+  min-height: 60px;
+}
+
+.loading-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-secondary);
+  padding: 20px 0;
+}
+
+.loader-small {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.error-text {
+  color: var(--error);
 }
 
 .result-meta {
@@ -437,7 +460,7 @@ body {
 }
 
 /* ============================================================================
-   Page Translation
+   整页翻译
    ============================================================================ */
 
 .page-translate-section {
@@ -469,14 +492,64 @@ body {
   color: var(--primary);
 }
 
+.page-translate-btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
+
+.page-translate-btn.primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+
 .page-translate-btn svg {
   width: 18px;
   height: 18px;
 }
 
+.page-translate-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
 /* ============================================================================
-   History
+   历史记录
    ============================================================================ */
+
+.history-filters {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  padding: 6px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.filter-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.filter-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
 
 .search-box {
   display: flex;
@@ -551,7 +624,7 @@ body {
 .history-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
   margin-top: 8px;
   font-size: 11px;
   color: var(--text-tertiary);
@@ -575,7 +648,7 @@ body {
 }
 
 /* ============================================================================
-   Settings
+   设置
    ============================================================================ */
 
 .settings-list {
@@ -623,7 +696,7 @@ body {
   cursor: pointer;
 }
 
-/* Toggle Switch */
+/* 开关 */
 .toggle {
   position: relative;
   display: inline-block;
@@ -670,7 +743,7 @@ body {
   transform: translateX(22px);
 }
 
-/* About */
+/* 关于 */
 .setting-item.about {
   justify-content: center;
   text-align: center;
@@ -694,7 +767,7 @@ body {
 }
 
 /* ============================================================================
-   Loading Overlay
+   加载遮罩
    ============================================================================ */
 
 .loading-overlay {
@@ -774,7 +847,7 @@ body {
 }
 
 /* ============================================================================
-   Scrollbar
+   滚动条
    ============================================================================ */
 
 ::-webkit-scrollbar {
@@ -795,7 +868,7 @@ body {
 }
 
 /* ============================================================================
-   Utilities
+   工具类
    ============================================================================ */
 
 .hidden {

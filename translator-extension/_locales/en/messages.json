@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "Smart Translator",
+    "description": "Extension name"
+  },
+  "extDescription": {
+    "message": "A powerful translation extension supporting multiple languages",
+    "description": "Extension description"
+  },
+  "translateSelection": {
+    "message": "Translate Selection",
+    "description": "Context menu item for translating selected text"
+  },
+  "translatePage": {
+    "message": "Translate Page",
+    "description": "Button to translate entire page"
+  }
+}

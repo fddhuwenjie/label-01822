@@ -1,14 +1,19 @@
 /**
  * Smart Translator - Background Service Worker
- * Handles translation API calls, caching, and context menu management
+ * 处理翻译 API、缓存管理、右键菜单
  */
 
+import { translationCache } from '../core/cache.js';
+import { createLogger } from '../core/logger.js';
+
+const logger = createLogger('ServiceWorker');
+
 // ============================================================================
-// Constants & Configuration
+// 常量配置
 // ============================================================================
 
 const SUPPORTED_LANGUAGES = {
-  'auto': 'Auto Detect',
+  'auto': '自动互译',
   'zh-CN': '简体中文',
   'zh-TW': '繁體中文',
   'en': 'English',
@@ -25,6 +30,10 @@ const SUPPORTED_LANGUAGES = {
   'vi': 'Tiếng Việt'
 };
 
+// 文本长度限制
+const MAX_TEXT_LENGTH = 10000;
+const API_CHUNK_SIZE = 500; // API 单次请求限制
+
 const DEFAULT_SETTINGS = {
   sourceLang: 'auto',
   targetLang: 'zh-CN',
@@ -32,114 +41,78 @@ const DEFAULT_SETTINGS = {
   enableShortcuts: true,
   maxHistoryItems: 100,
   cacheEnabled: true,
-  cacheDuration: 24 * 60 * 60 * 1000 // 24 hours
+  cacheDuration: 24 * 60 * 60 * 1000,
+  debugMode: false,
+  oneClickPageTranslate: false  // 点击图标是否直接翻译整页
 };
 
-const CACHE_PREFIX = 'trans_cache_';
-const MAX_CACHE_SIZE = 500;
-const API_RETRY_COUNT = 2;
-const API_RETRY_DELAY = 300;
-const API_TIMEOUT = 8000; // 8秒超时
+const API_RETRY_COUNT = 3;
+const API_RETRY_DELAY = 1000;
+
+// 多个翻译 API 端点（按优先级）
+const TRANSLATION_APIS = [
+  {
+    name: 'GoogleTranslate',
+    translate: async (text, sourceLang, targetLang) => {
+      // 转换语言代码
+      const langMap = { 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW', 'en': 'en', 'ja': 'ja', 'ko': 'ko', 'fr': 'fr', 'de': 'de', 'es': 'es', 'pt': 'pt', 'ru': 'ru', 'ar': 'ar', 'it': 'it', 'th': 'th', 'vi': 'vi' };
+      const src = langMap[sourceLang] || sourceLang;
+      const tgt = langMap[targetLang] || targetLang;
+      
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${tgt}&dt=t&q=${encodeURIComponent(text)}`;
+      
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        throw new Error(response.status === 429 ? 'RATE_LIMIT' : `API_ERROR_${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      // Google 返回格式: [[["translated text","original text",null,null,10]],null,"en"]
+      if (data && data[0]) {
+        const translatedText = data[0].map(item => item[0]).join('');
+        return translatedText;
+      }
+      
+      throw new Error('PARSE_ERROR');
+    }
+  },
+  {
+    name: 'MyMemory',
+    translate: async (text, sourceLang, targetLang) => {
+      const langPair = `${sourceLang}|${targetLang}`;
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(langPair)}`;
+      
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' }
+      });
+      
+      if (!response.ok) {
+        throw new Error(response.status === 429 ? 'RATE_LIMIT' : `API_ERROR_${response.status}`);
+      }
+      
+      const data = await response.json();
+      if (data.responseStatus !== 200) {
+        throw new Error(data.responseDetails || 'TRANSLATE_FAILED');
+      }
+      
+      return data.responseData.translatedText;
+    }
+  }
+];
+
+// 当前可用的 API 索引
+let currentApiIndex = 0;
 
 // ============================================================================
-// Cache Management
-// ============================================================================
-
-class TranslationCache {
-  constructor() {
-    this.memoryCache = new Map();
-  }
-
-  generateKey(text, sourceLang, targetLang) {
-    return `${CACHE_PREFIX}${sourceLang}_${targetLang}_${this.hashText(text)}`;
-  }
-
-  hashText(text) {
-    let hash = 0;
-    for (let i = 0; i < text.length; i++) {
-      const char = text.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash;
-    }
-    return Math.abs(hash).toString(36);
-  }
-
-  async get(text, sourceLang, targetLang) {
-    const key = this.generateKey(text, sourceLang, targetLang);
-    
-    // Check memory cache first
-    if (this.memoryCache.has(key)) {
-      const cached = this.memoryCache.get(key);
-      if (Date.now() - cached.timestamp < DEFAULT_SETTINGS.cacheDuration) {
-        return cached.data;
-      }
-      this.memoryCache.delete(key);
-    }
-
-    // Check storage cache
-    try {
-      const result = await chrome.storage.local.get(key);
-      if (result[key]) {
-        const cached = result[key];
-        if (Date.now() - cached.timestamp < DEFAULT_SETTINGS.cacheDuration) {
-          this.memoryCache.set(key, cached);
-          return cached.data;
-        }
-        await chrome.storage.local.remove(key);
-      }
-    } catch (error) {
-      console.error('Cache read error:', error);
-    }
-
-    return null;
-  }
-
-  async set(text, sourceLang, targetLang, translation) {
-    const key = this.generateKey(text, sourceLang, targetLang);
-    const cacheEntry = {
-      data: translation,
-      timestamp: Date.now()
-    };
-
-    this.memoryCache.set(key, cacheEntry);
-
-    // Limit memory cache size
-    if (this.memoryCache.size > MAX_CACHE_SIZE) {
-      const firstKey = this.memoryCache.keys().next().value;
-      this.memoryCache.delete(firstKey);
-    }
-
-    try {
-      await chrome.storage.local.set({ [key]: cacheEntry });
-    } catch (error) {
-      console.error('Cache write error:', error);
-    }
-  }
-
-  async clear() {
-    this.memoryCache.clear();
-    try {
-      const items = await chrome.storage.local.get(null);
-      const cacheKeys = Object.keys(items).filter(key => key.startsWith(CACHE_PREFIX));
-      if (cacheKeys.length > 0) {
-        await chrome.storage.local.remove(cacheKeys);
-      }
-    } catch (error) {
-      console.error('Cache clear error:', error);
-    }
-  }
-}
-
-const translationCache = new TranslationCache();
-
-// ============================================================================
-// Language Detection
+// 语言检测
 // ============================================================================
 
 function detectLanguage(text) {
   const patterns = {
     'zh-CN': /[\u4e00-\u9fff]/,
-    'zh-TW': /[\u4e00-\u9fff]/,
     'ja': /[\u3040-\u309f\u30a0-\u30ff]/,
     'ko': /[\uac00-\ud7af\u1100-\u11ff]/,
     'ar': /[\u0600-\u06ff]/,
@@ -149,22 +122,18 @@ function detectLanguage(text) {
 
   for (const [lang, pattern] of Object.entries(patterns)) {
     if (pattern.test(text)) {
-      // Distinguish between Chinese and Japanese
-      if (lang === 'zh-CN' || lang === 'zh-TW') {
-        if (/[\u3040-\u309f\u30a0-\u30ff]/.test(text)) {
-          continue; // Has Japanese characters, skip Chinese
-        }
+      if (lang === 'zh-CN' && /[\u3040-\u309f\u30a0-\u30ff]/.test(text)) {
+        continue;
       }
       return lang;
     }
   }
 
-  // Default to English for Latin scripts
   return 'en';
 }
 
 // ============================================================================
-// Translation API
+// 翻译 API
 // ============================================================================
 
 async function translateText(text, sourceLang, targetLang) {
@@ -172,108 +141,211 @@ async function translateText(text, sourceLang, targetLang) {
     throw new Error('请输入要翻译的文本');
   }
 
-  const trimmedText = text.trim().substring(0, 5000); // 限制长度
+  const trimmedText = text.trim();
   
-  // Auto-detect source language if needed
-  let actualSourceLang = sourceLang === 'auto' ? detectLanguage(trimmedText) : sourceLang;
-  
-  // 如果检测到的源语言和目标语言相同，智能切换目标语言
-  if (actualSourceLang === targetLang || 
-      actualSourceLang.split('-')[0] === targetLang.split('-')[0]) {
-    targetLang = actualSourceLang.startsWith('zh') ? 'en' : 'zh-CN';
+  // 检查文本长度限制
+  if (trimmedText.length > MAX_TEXT_LENGTH) {
+    throw new Error(`文本超出限制，最多支持 ${MAX_TEXT_LENGTH} 个字符，当前 ${trimmedText.length} 个字符`);
   }
   
-  // Check cache first
+  // 检测源语言
+  const detectedLang = detectLanguage(trimmedText);
+  
+  // 确定实际的源语言和目标语言
+  let actualSourceLang = sourceLang === 'auto' ? detectedLang : sourceLang;
+  let actualTargetLang = targetLang;
+  
+  // 只有当目标语言也是 auto 时才智能选择
+  if (targetLang === 'auto') {
+    // 中英互译：中文翻译成英文，其他翻译成中文
+    if (actualSourceLang === 'zh-CN' || actualSourceLang === 'zh-TW') {
+      actualTargetLang = 'en';
+    } else {
+      actualTargetLang = 'zh-CN';
+    }
+  }
+  
+  // 如果源语言和目标语言相同，智能切换
+  if (actualSourceLang === actualTargetLang) {
+    if (actualSourceLang === 'zh-CN' || actualSourceLang === 'zh-TW') {
+      actualTargetLang = 'en';
+    } else {
+      actualTargetLang = 'zh-CN';
+    }
+  }
+  
+  logger.debug('翻译请求', { 
+    text: trimmedText.substring(0, 50), 
+    detectedLang,
+    sourceLang: actualSourceLang, 
+    targetLang: actualTargetLang 
+  });
+
+  // 检查缓存
   const settings = await getSettings();
   if (settings.cacheEnabled) {
-    const cached = await translationCache.get(trimmedText, actualSourceLang, targetLang);
+    const cached = await translationCache.get(trimmedText, actualSourceLang, actualTargetLang);
     if (cached) {
-      return { ...cached, fromCache: true };
+      logger.debug('缓存命中', { cacheLevel: cached.cacheLevel });
+      return {
+        ...cached,
+        detectedLang: actualSourceLang,
+        fromCache: true
+      };
     }
   }
 
-  // Perform translation
-  let lastError;
-  for (let attempt = 0; attempt < API_RETRY_COUNT; attempt++) {
-    try {
-      const result = await callTranslationAPI(trimmedText, actualSourceLang, targetLang);
-      
-      // Cache and save to history (don't await)
-      if (settings.cacheEnabled) {
-        translationCache.set(trimmedText, actualSourceLang, targetLang, result);
-      }
-      saveToHistory({
-        sourceText: trimmedText,
-        translatedText: result.translatedText,
-        sourceLang: actualSourceLang,
-        targetLang: targetLang,
-        timestamp: Date.now()
-      });
-
-      return { ...result, detectedLang: actualSourceLang, fromCache: false };
-    } catch (error) {
-      lastError = error;
-      if (attempt < API_RETRY_COUNT - 1) {
-        await new Promise(r => setTimeout(r, API_RETRY_DELAY));
-      }
-    }
+  // 分段翻译长文本
+  let translatedText;
+  if (trimmedText.length > API_CHUNK_SIZE) {
+    translatedText = await translateLongText(trimmedText, actualSourceLang, actualTargetLang);
+  } else {
+    // 短文本直接翻译（带重试）
+    translatedText = await translateWithRetry(trimmedText, actualSourceLang, actualTargetLang);
   }
 
-  throw lastError;
+  const result = {
+    sourceText: trimmedText,
+    translatedText,
+    sourceLang: actualSourceLang,
+    targetLang: actualTargetLang
+  };
+
+  // 缓存结果
+  if (settings.cacheEnabled) {
+    await translationCache.set(trimmedText, actualSourceLang, actualTargetLang, result);
+  }
+
+  // 保存历史
+  await saveToHistory({
+    sourceText: trimmedText,
+    translatedText,
+    sourceLang: actualSourceLang,
+    targetLang: actualTargetLang,
+    timestamp: Date.now()
+  });
+
+  return {
+    ...result,
+    detectedLang: actualSourceLang,
+    targetLang: actualTargetLang,
+    fromCache: false
+  };
 }
 
-async function callTranslationAPI(text, sourceLang, targetLang) {
-  // 语言代码映射
-  const langMap = {
-    'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW', 'zh': 'zh-CN',
-    'en': 'en', 'ja': 'ja', 'ko': 'ko', 'fr': 'fr',
-    'de': 'de', 'es': 'es', 'pt': 'pt', 'ru': 'ru',
-    'ar': 'ar', 'it': 'it', 'th': 'th', 'vi': 'vi'
-  };
+// 分段翻译长文本
+async function translateLongText(text, sourceLang, targetLang) {
+  const chunks = splitTextIntoChunks(text, API_CHUNK_SIZE);
+  logger.info('分段翻译', { totalChunks: chunks.length, textLength: text.length });
   
-  const sl = langMap[sourceLang] || sourceLang.split('-')[0];
-  const tl = langMap[targetLang] || targetLang.split('-')[0];
+  const translatedChunks = [];
   
-  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${sl}|${tl}`;
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT);
-
-  try {
-    const response = await fetch(url, {
-      method: 'GET',
-      signal: controller.signal
-    });
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    logger.debug(`翻译分段 ${i + 1}/${chunks.length}`, { chunkLength: chunk.length });
     
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      throw new Error(`网络错误: ${response.status}`);
-    }
-
-    const data = await response.json();
+    const translated = await translateWithRetry(chunk, sourceLang, targetLang);
+    translatedChunks.push(translated);
     
-    if (data.responseStatus !== 200) {
-      throw new Error(data.responseDetails || '翻译失败');
+    // 避免 API 限流，添加小延迟
+    if (i < chunks.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, 200));
     }
-
-    return {
-      sourceText: text,
-      translatedText: data.responseData.translatedText,
-      sourceLang: sl,
-      targetLang: tl
-    };
-  } catch (error) {
-    clearTimeout(timeoutId);
-    if (error.name === 'AbortError') {
-      throw new Error('翻译超时，请重试');
-    }
-    throw error;
   }
+  
+  return translatedChunks.join('');
+}
+
+// 智能分割文本，尽量在句子边界分割
+function splitTextIntoChunks(text, maxLength) {
+  const chunks = [];
+  let remaining = text;
+  
+  while (remaining.length > 0) {
+    if (remaining.length <= maxLength) {
+      chunks.push(remaining);
+      break;
+    }
+    
+    // 尝试在句子边界分割
+    let splitIndex = maxLength;
+    const sentenceEnders = ['。', '！', '？', '.', '!', '?', '\n'];
+    
+    for (let i = maxLength - 1; i >= maxLength - 100 && i >= 0; i--) {
+      if (sentenceEnders.includes(remaining[i])) {
+        splitIndex = i + 1;
+        break;
+      }
+    }
+    
+    // 如果找不到句子边界，尝试在逗号或空格分割
+    if (splitIndex === maxLength) {
+      const softBreaks = ['，', ',', '；', ';', ' ', '、'];
+      for (let i = maxLength - 1; i >= maxLength - 50 && i >= 0; i--) {
+        if (softBreaks.includes(remaining[i])) {
+          splitIndex = i + 1;
+          break;
+        }
+      }
+    }
+    
+    chunks.push(remaining.substring(0, splitIndex));
+    remaining = remaining.substring(splitIndex);
+  }
+  
+  return chunks;
+}
+
+// 带重试和备用 API 的翻译
+async function translateWithRetry(text, sourceLang, targetLang) {
+  let lastError;
+  
+  // 尝试所有 API
+  for (let apiIdx = 0; apiIdx < TRANSLATION_APIS.length; apiIdx++) {
+    const actualIdx = (currentApiIndex + apiIdx) % TRANSLATION_APIS.length;
+    const api = TRANSLATION_APIS[actualIdx];
+    
+    // 每个 API 重试多次
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        logger.debug(`使用 ${api.name} API (尝试 ${attempt + 1})`);
+        const startTime = logger.time('API调用');
+        const result = await api.translate(text, sourceLang, targetLang);
+        logger.timeEnd('API调用', startTime);
+        
+        // 成功后记住这个 API
+        currentApiIndex = actualIdx;
+        return result;
+      } catch (error) {
+        lastError = error;
+        logger.warn(`${api.name} API 失败: ${error.message}`);
+        
+        // 如果是频率限制，立即切换到下一个 API
+        if (error.message === 'RATE_LIMIT') {
+          logger.info(`${api.name} 频率限制，切换备用 API`);
+          break;
+        }
+        
+        // 其他错误等待后重试
+        if (attempt < 1) {
+          await new Promise(resolve => setTimeout(resolve, API_RETRY_DELAY));
+        }
+      }
+    }
+  }
+  
+  // 所有 API 都失败
+  logger.error('所有翻译 API 都失败', lastError);
+  
+  // 返回友好的错误信息
+  if (lastError?.message === 'RATE_LIMIT') {
+    throw new Error('翻译服务繁忙，请稍后再试');
+  }
+  throw new Error('翻译失败，请检查网络连接');
 }
 
 // ============================================================================
-// History Management
+// 历史记录管理
 // ============================================================================
 
 async function saveToHistory(entry) {
@@ -282,17 +354,23 @@ async function saveToHistory(entry) {
     const result = await chrome.storage.local.get('translationHistory');
     let history = result.translationHistory || [];
 
-    // Add new entry at the beginning
+    // 去重
+    history = history.filter(h => 
+      h.sourceText !== entry.sourceText || 
+      h.sourceLang !== entry.sourceLang || 
+      h.targetLang !== entry.targetLang
+    );
+
     history.unshift(entry);
 
-    // Limit history size
     if (history.length > settings.maxHistoryItems) {
       history = history.slice(0, settings.maxHistoryItems);
     }
 
     await chrome.storage.local.set({ translationHistory: history });
+    logger.debug('历史记录已保存');
   } catch (error) {
-    console.error('Save history error:', error);
+    logger.error('保存历史记录失败', error);
   }
 }
 
@@ -301,7 +379,7 @@ async function getHistory() {
     const result = await chrome.storage.local.get('translationHistory');
     return result.translationHistory || [];
   } catch (error) {
-    console.error('Get history error:', error);
+    logger.error('获取历史记录失败', error);
     return [];
   }
 }
@@ -309,9 +387,10 @@ async function getHistory() {
 async function clearHistory() {
   try {
     await chrome.storage.local.remove('translationHistory');
+    logger.info('历史记录已清除');
     return true;
   } catch (error) {
-    console.error('Clear history error:', error);
+    logger.error('清除历史记录失败', error);
     return false;
   }
 }
@@ -325,8 +404,25 @@ async function searchHistory(query) {
   );
 }
 
+async function getHistoryByCategory(category) {
+  const history = await getHistory();
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  
+  return history.filter(item => {
+    const age = now - item.timestamp;
+    switch (category) {
+      case 'today': return age < day;
+      case 'week': return age >= day && age < 7 * day;
+      case 'month': return age >= 7 * day && age < 30 * day;
+      case 'older': return age >= 30 * day;
+      default: return true;
+    }
+  });
+}
+
 // ============================================================================
-// Settings Management
+// 设置管理
 // ============================================================================
 
 async function getSettings() {
@@ -334,7 +430,7 @@ async function getSettings() {
     const result = await chrome.storage.sync.get('settings');
     return { ...DEFAULT_SETTINGS, ...result.settings };
   } catch (error) {
-    console.error('Get settings error:', error);
+    logger.error('获取设置失败', error);
     return DEFAULT_SETTINGS;
   }
 }
@@ -344,117 +440,162 @@ async function saveSettings(settings) {
     const currentSettings = await getSettings();
     const newSettings = { ...currentSettings, ...settings };
     await chrome.storage.sync.set({ settings: newSettings });
+    logger.info('设置已保存', settings);
     return newSettings;
   } catch (error) {
-    console.error('Save settings error:', error);
+    logger.error('保存设置失败', error);
     throw error;
   }
 }
 
 // ============================================================================
-// Context Menu Setup
+// 右键菜单
 // ============================================================================
 
 function setupContextMenu() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: 'translate-selection',
-      title: '🌐 翻译选中文本',
+      title: '翻译 "%s"',
       contexts: ['selection']
     });
 
     chrome.contextMenus.create({
       id: 'translate-page',
-      title: '🌐 翻译整个页面',
+      title: '翻译整页',
       contexts: ['page']
     });
+    
+    logger.info('右键菜单已创建');
   });
 }
 
 // ============================================================================
-// Event Listeners
+// 整页翻译
 // ============================================================================
 
-// Extension installed/updated
+async function injectContentScript(tabId) {
+  try {
+    // 检查是否可以注入脚本
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.url || tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://')) {
+      logger.warn('无法在此页面注入脚本', { url: tab.url });
+      return false;
+    }
+    
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ['content/content.js']
+    });
+    await chrome.scripting.insertCSS({
+      target: { tabId },
+      files: ['content/content.css']
+    });
+    return true;
+  } catch (error) {
+    logger.error('注入内容脚本失败', error);
+    return false;
+  }
+}
+
+async function translatePageContent(tabId, targetLang) {
+  try {
+    // 确保内容脚本已注入
+    await injectContentScript(tabId);
+    
+    // 发送翻译命令
+    await chrome.tabs.sendMessage(tabId, {
+      action: 'translatePage',
+      targetLang
+    });
+    
+    return true;
+  } catch (error) {
+    logger.error('整页翻译失败', error);
+    return false;
+  }
+}
+
+// ============================================================================
+// 事件监听
+// ============================================================================
+
+// 扩展安装/更新
 chrome.runtime.onInstalled.addListener((details) => {
-  console.log('Extension installed:', details.reason);
+  logger.info('扩展已安装', { reason: details.reason });
   setupContextMenu();
   
-  // Initialize default settings
+  // 初始化默认设置
   chrome.storage.sync.get('settings', (result) => {
     if (!result.settings) {
       chrome.storage.sync.set({ settings: DEFAULT_SETTINGS });
     }
   });
+  
+  // 预热缓存
+  translationCache.warmup();
 });
 
-// Context menu clicked
+// 右键菜单点击
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === 'translate-selection' && info.selectionText) {
     try {
-      // 先尝试发送消息
-      await chrome.tabs.sendMessage(tab.id, { 
-        action: 'translateText', 
-        text: info.selectionText 
+      const settings = await getSettings();
+      const result = await translateText(info.selectionText, settings.sourceLang, settings.targetLang);
+      
+      await injectContentScript(tab.id);
+      chrome.tabs.sendMessage(tab.id, {
+        action: 'showTranslation',
+        data: result
       });
-    } catch (e) {
-      // Content script 未加载，先注入
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        files: ['content/content.js']
-      });
-      await chrome.scripting.insertCSS({
-        target: { tabId: tab.id },
-        files: ['content/content.css']
-      });
-      // 重试
-      await chrome.tabs.sendMessage(tab.id, { 
-        action: 'translateText', 
-        text: info.selectionText 
+    } catch (error) {
+      await injectContentScript(tab.id);
+      chrome.tabs.sendMessage(tab.id, {
+        action: 'showError',
+        error: error.message
       });
     }
   } else if (info.menuItemId === 'translate-page') {
-    try {
-      await chrome.tabs.sendMessage(tab.id, { action: 'translatePage' });
-    } catch (e) {
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        files: ['content/content.js']
-      });
-      await chrome.scripting.insertCSS({
-        target: { tabId: tab.id },
-        files: ['content/content.css']
-      });
-      await chrome.tabs.sendMessage(tab.id, { action: 'translatePage' });
-    }
+    const settings = await getSettings();
+    await translatePageContent(tab.id, settings.targetLang);
   }
 });
 
-// Keyboard shortcuts
+// 快捷键
 chrome.commands.onCommand.addListener(async (command, tab) => {
   const settings = await getSettings();
   if (!settings.enableShortcuts) return;
 
-  if (command === 'translate-selection') {
-    chrome.tabs.sendMessage(tab.id, {
-      action: 'translateSelection'
-    });
-  } else if (command === 'translate-page') {
-    chrome.tabs.sendMessage(tab.id, {
-      action: 'translatePage'
-    });
+  logger.debug('快捷键触发', { command });
+
+  if (command === 'translate-page') {
+    await translatePageContent(tab.id, settings.targetLang);
   }
 });
 
-// Message handling from popup and content scripts
+// 工具栏图标点击 - 支持一键整页翻译模式
+// 通过设置控制：点击图标是打开弹窗还是直接翻译整页
+chrome.action.onClicked.addListener(async (tab) => {
+  // 如果配置了 popup，这个事件不会触发
+  // 但我们可以通过动态设置 popup 来实现切换
+  const settings = await getSettings();
+  if (settings.oneClickPageTranslate) {
+    await translatePageContent(tab.id, settings.targetLang);
+  }
+});
+
+// 消息处理
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   handleMessage(message, sender).then(sendResponse).catch(error => {
+    logger.error('消息处理错误', error);
     sendResponse({ error: error.message });
   });
-  return true; // Keep channel open for async response
+  return true;
 });
 
 async function handleMessage(message, sender) {
+  logger.debug('收到消息', { action: message.action });
+  
   switch (message.action) {
     case 'translate':
       return await translateText(message.text, message.sourceLang, message.targetLang);
@@ -468,6 +609,9 @@ async function handleMessage(message, sender) {
     case 'getHistory':
       return await getHistory();
     
+    case 'getHistoryByCategory':
+      return await getHistoryByCategory(message.category);
+    
     case 'clearHistory':
       return await clearHistory();
     
@@ -478,20 +622,39 @@ async function handleMessage(message, sender) {
       await translationCache.clear();
       return { success: true };
     
+    case 'getCacheStats':
+      return translationCache.getStats();
+    
     case 'getLanguages':
       return SUPPORTED_LANGUAGES;
     
     case 'detectLanguage':
       return { language: detectLanguage(message.text) };
     
+    case 'translatePage':
+      if (sender.tab) {
+        return await translatePageContent(sender.tab.id, message.targetLang);
+      }
+      return { error: '无法获取标签页' };
+    
+    case 'setDebugMode':
+      await chrome.storage.local.set({ debugMode: message.enabled });
+      return { success: true };
+    
+    case 'getLogs':
+      return logger.getLogs();
+    
+    case 'getErrorLogs':
+      return await logger.getErrorLogs();
+    
     default:
-      throw new Error('Unknown action: ' + message.action);
+      throw new Error('未知操作: ' + message.action);
   }
 }
 
-// Service worker activation
+// Service Worker 激活
 self.addEventListener('activate', () => {
-  console.log('Service worker activated');
+  logger.info('Service Worker 已激活');
 });
 
-console.log('Smart Translator service worker loaded');
+logger.info('Smart Translator Service Worker 已加载');

@@ -1,0 +1,289 @@
+{
+  "extName": {
+    "message": "智能翻译",
+    "description": "扩展名称"
+  },
+  "extDescription": {
+    "message": "功能强大的多语言翻译扩展，支持选中翻译和整页翻译",
+    "description": "扩展描述"
+  },
+  "translate": {
+    "message": "翻译",
+    "description": "翻译按钮文本"
+  },
+  "translateSelection": {
+    "message": "翻译选中文本",
+    "description": "右键菜单翻译选项"
+  },
+  "translatePage": {
+    "message": "翻译整页",
+    "description": "整页翻译按钮"
+  },
+  "restorePage": {
+    "message": "恢复原文",
+    "description": "恢复原文按钮"
+  },
+  "settings": {
+    "message": "设置",
+    "description": "设置按钮文本"
+  },
+  "history": {
+    "message": "历史记录",
+    "description": "历史记录按钮文本"
+  },
+  "clearHistory": {
+    "message": "清除历史",
+    "description": "清除历史按钮文本"
+  },
+  "sourceLang": {
+    "message": "源语言",
+    "description": "源语言标签"
+  },
+  "targetLang": {
+    "message": "目标语言",
+    "description": "目标语言标签"
+  },
+  "autoDetect": {
+    "message": "自动检测",
+    "description": "自动检测语言选项"
+  },
+  "copy": {
+    "message": "复制",
+    "description": "复制按钮文本"
+  },
+  "copied": {
+    "message": "已复制",
+    "description": "复制确认文本"
+  },
+  "error": {
+    "message": "翻译失败，请重试",
+    "description": "错误消息"
+  },
+  "networkError": {
+    "message": "网络错误，请检查网络连接",
+    "description": "网络错误消息"
+  },
+  "loading": {
+    "message": "翻译中...",
+    "description": "加载消息"
+  },
+  "from": {
+    "message": "从",
+    "description": "从标签"
+  },
+  "to": {
+    "message": "到",
+    "description": "到标签"
+  },
+  "enterText": {
+    "message": "请输入要翻译的文本...",
+    "description": "输入提示"
+  },
+  "translationResult": {
+    "message": "翻译结果",
+    "description": "翻译结果标签"
+  },
+  "detected": {
+    "message": "检测到",
+    "description": "检测到标签"
+  },
+  "fromCache": {
+    "message": "来自缓存",
+    "description": "缓存标签"
+  },
+  "searchHistory": {
+    "message": "搜索历史记录...",
+    "description": "搜索历史提示"
+  },
+  "noHistory": {
+    "message": "暂无翻译历史",
+    "description": "无历史记录提示"
+  },
+  "clearAll": {
+    "message": "清空全部",
+    "description": "清空全部按钮"
+  },
+  "theme": {
+    "message": "主题",
+    "description": "主题设置"
+  },
+  "themeLight": {
+    "message": "浅色",
+    "description": "浅色主题"
+  },
+  "themeDark": {
+    "message": "深色",
+    "description": "深色主题"
+  },
+  "themeSystem": {
+    "message": "跟随系统",
+    "description": "跟随系统主题"
+  },
+  "themeDesc": {
+    "message": "选择您喜欢的主题模式",
+    "description": "主题描述"
+  },
+  "defaultTargetLang": {
+    "message": "默认目标语言",
+    "description": "默认目标语言设置"
+  },
+  "defaultTargetLangDesc": {
+    "message": "翻译时默认使用的目标语言",
+    "description": "默认目标语言描述"
+  },
+  "shortcuts": {
+    "message": "快捷键",
+    "description": "快捷键设置"
+  },
+  "shortcutsDesc": {
+    "message": "启用翻译快捷键",
+    "description": "快捷键描述"
+  },
+  "cache": {
+    "message": "翻译缓存",
+    "description": "缓存设置"
+  },
+  "cacheDesc": {
+    "message": "缓存翻译结果以加快响应速度",
+    "description": "缓存描述"
+  },
+  "clearCache": {
+    "message": "清除缓存",
+    "description": "清除缓存按钮"
+  },
+  "clearCacheDesc": {
+    "message": "删除所有已缓存的翻译结果",
+    "description": "清除缓存描述"
+  },
+  "clear": {
+    "message": "清除",
+    "description": "清除按钮"
+  },
+  "about": {
+    "message": "关于",
+    "description": "关于标签"
+  },
+  "version": {
+    "message": "版本",
+    "description": "版本标签"
+  },
+  "historyCleared": {
+    "message": "历史记录已清除",
+    "description": "历史清除提示"
+  },
+  "cacheCleared": {
+    "message": "缓存已清除",
+    "description": "缓存清除提示"
+  },
+  "copySuccess": {
+    "message": "已复制到剪贴板",
+    "description": "复制成功提示"
+  },
+  "copyFailed": {
+    "message": "复制失败",
+    "description": "复制失败提示"
+  },
+  "translationFailed": {
+    "message": "翻译失败",
+    "description": "翻译失败提示"
+  },
+  "pleaseEnterText": {
+    "message": "请输入要翻译的文本",
+    "description": "请输入文本提示"
+  },
+  "cannotSwap": {
+    "message": "源语言为自动检测时无法交换",
+    "description": "无法交换提示"
+  },
+  "pageTranslationStarted": {
+    "message": "整页翻译已开始",
+    "description": "整页翻译开始提示"
+  },
+  "cannotTranslatePage": {
+    "message": "无法翻译此页面",
+    "description": "无法翻译页面提示"
+  },
+  "confirmClearHistory": {
+    "message": "确定要清除所有历史记录吗？",
+    "description": "确认清除历史提示"
+  },
+  "translatingPage": {
+    "message": "正在翻译页面...",
+    "description": "正在翻译页面提示"
+  },
+  "pageTranslated": {
+    "message": "页面已翻译",
+    "description": "页面已翻译提示"
+  },
+  "pageRestored": {
+    "message": "已恢复原文",
+    "description": "已恢复原文提示"
+  },
+  "debugMode": {
+    "message": "调试模式",
+    "description": "调试模式设置"
+  },
+  "debugModeDesc": {
+    "message": "启用详细日志记录",
+    "description": "调试模式描述"
+  },
+  "categoryAll": {
+    "message": "全部",
+    "description": "全部分类"
+  },
+  "categoryToday": {
+    "message": "今天",
+    "description": "今天分类"
+  },
+  "categoryWeek": {
+    "message": "本周",
+    "description": "本周分类"
+  },
+  "categoryMonth": {
+    "message": "本月",
+    "description": "本月分类"
+  },
+  "categoryOlder": {
+    "message": "更早",
+    "description": "更早分类"
+  },
+  "justNow": {
+    "message": "刚刚",
+    "description": "刚刚"
+  },
+  "minutesAgo": {
+    "message": "$1 分钟前",
+    "description": "分钟前",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "hoursAgo": {
+    "message": "$1 小时前",
+    "description": "小时前",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "daysAgo": {
+    "message": "$1 天前",
+    "description": "天前",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "switchTargetLang": {
+    "message": "切换目标语言",
+    "description": "切换目标语言提示"
+  },
+  "retranslating": {
+    "message": "正在重新翻译...",
+    "description": "正在重新翻译提示"
+  }
+}
