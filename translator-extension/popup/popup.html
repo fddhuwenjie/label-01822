@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Translator</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app" class="popup-container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-title">
+        <svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/>
+        </svg>
+        <span>Smart Translator</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-history" class="icon-btn" title="History">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </button>
+        <button id="btn-settings" class="icon-btn" title="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main View -->
+    <main id="main-view" class="view active">
+      <!-- Language Selector -->
+      <div class="lang-selector">
+        <div class="lang-select-wrapper">
+          <label for="source-lang">From</label>
+          <select id="source-lang" class="lang-select">
+            <option value="auto">Auto Detect</option>
+          </select>
+        </div>
+        <button id="btn-swap" class="swap-btn" title="Swap languages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4"/>
+          </svg>
+        </button>
+        <div class="lang-select-wrapper">
+          <label for="target-lang">To</label>
+          <select id="target-lang" class="lang-select"></select>
+        </div>
+      </div>
+
+      <!-- Input Area -->
+      <div class="input-section">
+        <textarea id="source-text" placeholder="Enter text to translate..." rows="4"></textarea>
+        <div class="input-actions">
+          <span id="char-count" class="char-count">0 / 5000</span>
+          <button id="btn-clear" class="text-btn" title="Clear">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Translate Button -->
+      <button id="btn-translate" class="translate-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/>
+        </svg>
+        <span>Translate</span>
+      </button>
+
+      <!-- Result Area -->
+      <div id="result-section" class="result-section hidden">
+        <div class="result-header">
+          <span class="result-label">Translation</span>
+          <div class="result-actions">
+            <button id="btn-copy" class="icon-btn" title="Copy">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+              </svg>
+            </button>
+            <button id="btn-speak" class="icon-btn" title="Listen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="result-text" class="result-text"></div>
+        <div id="result-meta" class="result-meta"></div>
+      </div>
+
+      <!-- Page Translation -->
+      <div class="page-translate-section">
+        <button id="btn-translate-page" class="page-translate-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <path d="M3 9h18M9 21V9"/>
+          </svg>
+          <span>Translate This Page</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- History View -->
+    <section id="history-view" class="view">
+      <div class="view-header">
+        <button class="back-btn" data-view="main">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 12H5M12 19l-7-7 7-7"/>
+          </svg>
+          <span>History</span>
+        </button>
+        <button id="btn-clear-history" class="text-btn danger">Clear All</button>
+      </div>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input type="text" id="history-search" placeholder="Search history...">
+      </div>
+      <div id="history-list" class="history-list">
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <p>No translation history yet</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings View -->
+    <section id="settings-view" class="view">
+      <div class="view-header">
+        <button class="back-btn" data-view="main">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 12H5M12 19l-7-7 7-7"/>
+          </svg>
+          <span>Settings</span>
+        </button>
+      </div>
+      <div class="settings-list">
+        <!-- Theme -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Theme</span>
+            <span class="setting-desc">Choose your preferred theme</span>
+          </div>
+          <select id="setting-theme" class="setting-select">
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="system">System</option>
+          </select>
+        </div>
+
+        <!-- Default Target Language -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Default Target Language</span>
+            <span class="setting-desc">Language to translate to by default</span>
+          </div>
+          <select id="setting-target-lang" class="setting-select"></select>
+        </div>
+
+        <!-- Keyboard Shortcuts -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Keyboard Shortcuts</span>
+            <span class="setting-desc">Enable translation shortcuts</span>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="setting-shortcuts">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <!-- Cache -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Translation Cache</span>
+            <span class="setting-desc">Cache translations for faster results</span>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="setting-cache">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <!-- Clear Cache -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Clear Cache</span>
+            <span class="setting-desc">Remove all cached translations</span>
+          </div>
+          <button id="btn-clear-cache" class="action-btn">Clear</button>
+        </div>
+
+        <!-- About -->
+        <div class="setting-item about">
+          <div class="about-info">
+            <span class="about-title">Smart Translator</span>
+            <span class="about-version">Version 1.0.0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+      <div class="loader"></div>
+      <span>Translating...</span>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

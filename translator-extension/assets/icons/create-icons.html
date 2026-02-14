@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Icon Generator</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        canvas { border: 1px solid #ccc; margin: 10px; }
+        .icon-row { display: flex; align-items: center; gap: 20px; margin: 20px 0; }
+        button { padding: 10px 20px; cursor: pointer; }
+        a { display: block; margin: 5px 0; }
+    </style>
+</head>
+<body>
+    <h1>Smart Translator Icon Generator</h1>
+    <p>Click the button to generate and download all icon sizes.</p>
+    
+    <button onclick="generateAll()">Generate All Icons</button>
+    
+    <div id="icons"></div>
+    
+    <script>
+        function drawIcon(ctx, size) {
+            // Background gradient
+            const gradient = ctx.createLinearGradient(0, 0, size, size);
+            gradient.addColorStop(0, '#4f46e5');
+            gradient.addColorStop(1, '#7c3aed');
+            
+            // Rounded rectangle
+            const radius = size * 0.1875;
+            ctx.beginPath();
+            ctx.moveTo(radius, 0);
+            ctx.lineTo(size - radius, 0);
+            ctx.quadraticCurveTo(size, 0, size, radius);
+            ctx.lineTo(size, size - radius);
+            ctx.quadraticCurveTo(size, size, size - radius, size);
+            ctx.lineTo(radius, size);
+            ctx.quadraticCurveTo(0, size, 0, size - radius);
+            ctx.lineTo(0, radius);
+            ctx.quadraticCurveTo(0, 0, radius, 0);
+            ctx.closePath();
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            // Icon strokes
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = size * 0.047;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            // "A" character (left side - source language)
+            const scale = size / 128;
+            
+            // Horizontal line
+            ctx.beginPath();
+            ctx.moveTo(24 * scale, 40 * scale);
+            ctx.lineTo(72 * scale, 40 * scale);
+            ctx.stroke();
+            
+            // Vertical tick
+            ctx.beginPath();
+            ctx.moveTo(48 * scale, 32 * scale);
+            ctx.lineTo(48 * scale, 40 * scale);
+            ctx.stroke();
+            
+            // Diagonal line
+            ctx.beginPath();
+            ctx.moveTo(52 * scale, 72 * scale);
+            ctx.quadraticCurveTo(36 * scale, 56 * scale, 24 * scale, 36 * scale);
+            ctx.stroke();
+            
+            // "文" character hint (right side - target language)
+            ctx.beginPath();
+            ctx.moveTo(72 * scale, 72 * scale);
+            ctx.lineTo(104 * scale, 72 * scale);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(80 * scale, 96 * scale);
+            ctx.lineTo(88 * scale, 72 * scale);
+            ctx.lineTo(96 * scale, 96 * scale);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(76 * scale, 88 * scale);
+            ctx.lineTo(100 * scale, 88 * scale);
+            ctx.stroke();
+        }
+        
+        function generateIcon(size) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            drawIcon(ctx, size);
+            return canvas;
+        }
+        
+        function generateAll() {
+            const sizes = [16, 32, 48, 128];
+            const container = document.getElementById('icons');
+            container.innerHTML = '';
+            
+            sizes.forEach(size => {
+                const div = document.createElement('div');
+                div.className = 'icon-row';
+                
+                const canvas = generateIcon(size);
+                div.appendChild(canvas);
+                
+                const link = document.createElement('a');
+                link.href = canvas.toDataURL('image/png');
+                link.download = `icon${size}.png`;
+                link.textContent = `Download icon${size}.png`;
+                div.appendChild(link);
+                
+                container.appendChild(div);
+            });
+            
+            // Auto download all
+            sizes.forEach(size => {
+                const canvas = generateIcon(size);
+                const link = document.createElement('a');
+                link.href = canvas.toDataURL('image/png');
+                link.download = `icon${size}.png`;
+                link.click();
+            });
+        }
+    </script>
+</body>
+</html>
