@@ -24,6 +24,14 @@
     "service_worker": "background/service-worker.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/content.js"],
+      "css": ["content/content.css"],
+      "run_at": "document_idle"
+    }
+  ],
   "permissions": [
     "storage",
     "contextMenus",
@@ -32,7 +40,8 @@
   ],
   "host_permissions": [
     "https://translate.googleapis.com/*",
-    "https://api.mymemory.translated.net/*"
+    "https://api.mymemory.translated.net/*",
+    "<all_urls>"
   ],
   "commands": {
     "_execute_action": {
@@ -41,6 +50,13 @@
         "mac": "Command+Shift+T"
       },
       "description": "__MSG_translateSelection__"
+    },
+    "translate-selection": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "__MSG_translateSelectionShortcut__"
     },
     "translate-page": {
       "suggested_key": {

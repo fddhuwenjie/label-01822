@@ -500,6 +500,9 @@
   // 整页翻译
   // ============================================================================
 
+  // 批量翻译分隔符（使用不太可能出现在正常文本中的标记）
+  const BATCH_SEPARATOR = '\n\u2063\n';
+
   async function translatePage(targetLang = null) {
     if (!targetLang) {
       targetLang = await getTargetLanguage();
@@ -517,36 +520,67 @@
     showLanguageSwitcher();
 
     let translated = 0;
-    const batchSize = 10;
+    // 将文本节点按批次合并，每批总字符数不超过 4500（留余量给分隔符）
+    const maxBatchChars = 4500;
+    let batchNodes = [];
+    let batchTexts = [];
+    let batchCharCount = 0;
 
-    for (let i = 0; i < textNodes.length; i += batchSize) {
-      const batch = textNodes.slice(i, i + batchSize);
-      
-      await Promise.all(batch.map(async (node) => {
-        const text = node.textContent.trim();
-        // 跳过太短或太长的文本
-        if (text.length < 2 || text.length > 10000) return;
+    const flushBatch = async () => {
+      if (batchNodes.length === 0) return;
+      const nodesToTranslate = [...batchNodes];
+      const textsToTranslate = [...batchTexts];
+      batchNodes = [];
+      batchTexts = [];
+      batchCharCount = 0;
 
-        try {
-          const response = await translate(text, 'auto', targetLang);
+      const combinedText = textsToTranslate.join(BATCH_SEPARATOR);
 
-          if (!response.error) {
-            originalContent.set(node, text);
-            node.textContent = response.translatedText;
-            
-            if (node.parentElement) {
-              node.parentElement.classList.add(TRANSLATED_CLASS);
-              node.parentElement.setAttribute(ORIGINAL_ATTR, text);
+      try {
+        const response = await translate(combinedText, 'auto', targetLang);
+        if (!response.error) {
+          const translatedParts = response.translatedText.split(BATCH_SEPARATOR);
+          for (let j = 0; j < nodesToTranslate.length; j++) {
+            const node = nodesToTranslate[j];
+            const originalText = textsToTranslate[j];
+            const translatedText = (translatedParts[j] || '').trim();
+            if (translatedText) {
+              originalContent.set(node, originalText);
+              node.textContent = translatedText;
+              if (node.parentElement) {
+                node.parentElement.classList.add(TRANSLATED_CLASS);
+                node.parentElement.setAttribute(ORIGINAL_ATTR, originalText);
+              }
             }
           }
-        } catch (error) {
-          console.error('翻译节点失败:', error);
         }
-      }));
+      } catch (error) {
+        console.error('批量翻译失败:', error);
+      }
 
-      translated += batch.length;
+      translated += nodesToTranslate.length;
       showPageIndicator(true, translated, textNodes.length);
+    };
+
+    for (let i = 0; i < textNodes.length; i++) {
+      const node = textNodes[i];
+      const text = node.textContent.trim();
+      if (text.length < 2 || text.length > 5000) continue;
+
+      // 如果加入当前文本会超出批次限制，先刷新当前批次
+      if (batchCharCount + text.length + BATCH_SEPARATOR.length > maxBatchChars && batchNodes.length > 0) {
+        await flushBatch();
+        // 批次间小延迟避免限流
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+
+      batchNodes.push(node);
+      batchTexts.push(text);
+      batchCharCount += text.length + BATCH_SEPARATOR.length;
     }
+
+    // 刷新最后一批
+    await flushBatch();
 
     isPageTranslated = true;
     showPageIndicator(false);
@@ -574,24 +608,53 @@
     currentTargetLang = newTargetLang;
     showToast('正在重新翻译...');
     
-    const nodes = Array.from(originalContent.keys());
-    
-    for (const node of nodes) {
-      const originalText = originalContent.get(node);
-      
-      // 跳过太长的文本
-      if (originalText.length > 10000) continue;
-      
+    const entries = Array.from(originalContent.entries());
+    const maxBatchChars = 4500;
+    let batchEntries = [];
+    let batchTexts = [];
+    let batchCharCount = 0;
+
+    const flushBatch = async () => {
+      if (batchEntries.length === 0) return;
+      const entriesToProcess = [...batchEntries];
+      const textsToProcess = [...batchTexts];
+      batchEntries = [];
+      batchTexts = [];
+      batchCharCount = 0;
+
+      const combinedText = textsToProcess.join(BATCH_SEPARATOR);
       try {
-        const response = await translate(originalText, 'auto', newTargetLang);
+        const response = await translate(combinedText, 'auto', newTargetLang);
         if (!response.error) {
-          node.textContent = response.translatedText;
+          const parts = response.translatedText.split(BATCH_SEPARATOR);
+          for (let j = 0; j < entriesToProcess.length; j++) {
+            const [node] = entriesToProcess[j];
+            const translatedText = (parts[j] || '').trim();
+            if (translatedText) {
+              node.textContent = translatedText;
+            }
+          }
         }
       } catch (error) {
         console.error('重新翻译失败:', error);
       }
+    };
+
+    for (const entry of entries) {
+      const [, originalText] = entry;
+      if (originalText.length > 5000) continue;
+
+      if (batchCharCount + originalText.length + BATCH_SEPARATOR.length > maxBatchChars && batchEntries.length > 0) {
+        await flushBatch();
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+
+      batchEntries.push(entry);
+      batchTexts.push(originalText);
+      batchCharCount += originalText.length + BATCH_SEPARATOR.length;
     }
-    
+
+    await flushBatch();
     showToast('页面已翻译');
   }
 

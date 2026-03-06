@@ -1,8 +1,8 @@
 /**
  * TranslationCache - 三级缓存策略
- * L1: 内存缓存 (最快)
- * L2: SessionStorage (会话级)
- * L3: LocalStorage (持久化)
+ * L1: 内存缓存 (最快，Service Worker 生命周期内有效)
+ * L2: chrome.storage.session (会话级，浏览器关闭前有效)
+ * L3: chrome.storage.local (持久化，跨会话有效)
  */
 
 import { createLogger } from './logger.js';
@@ -12,14 +12,12 @@ const logger = createLogger('Cache');
 class TranslationCache {
   constructor(options = {}) {
     this.maxMemorySize = options.maxMemorySize || 500;
+    this.maxSessionSize = options.maxSessionSize || 1000;
     this.maxStorageSize = options.maxStorageSize || 2000;
     this.defaultTTL = options.defaultTTL || 24 * 60 * 60 * 1000; // 24小时
     
-    // L1: 内存缓存
+    // L1: 内存缓存 (Map，最快但 Service Worker 重启后丢失)
     this.memoryCache = new Map();
-    
-    // L2: 会话缓存 (使用 Map 模拟，因为 service worker 没有 sessionStorage)
-    this.sessionCache = new Map();
     
     // 缓存统计
     this.stats = {
@@ -65,17 +63,24 @@ class TranslationCache {
       this.memoryCache.delete(key);
     }
 
-    // L2: 检查会话缓存
-    if (this.sessionCache.has(key)) {
-      const entry = this.sessionCache.get(key);
-      if (now - entry.timestamp < this.defaultTTL) {
-        this.stats.hits.l2++;
-        // 提升到 L1
-        this.memoryCache.set(key, entry);
-        logger.debug('L2 cache hit', { key });
-        return { ...entry.data, cacheLevel: 'L2' };
+    // L2: 检查 chrome.storage.session（真正的会话级缓存）
+    try {
+      const result = await chrome.storage.session.get(key);
+      if (result[key]) {
+        const entry = result[key];
+        if (now - entry.timestamp < this.defaultTTL) {
+          this.stats.hits.l2++;
+          // 提升到 L1
+          this.memoryCache.set(key, entry);
+          this._evictMemoryCache();
+          logger.debug('L2 session cache hit', { key });
+          return { ...entry.data, cacheLevel: 'L2' };
+        }
+        // 过期，删除
+        await chrome.storage.session.remove(key);
       }
-      this.sessionCache.delete(key);
+    } catch (error) {
+      logger.error('L2 session cache read error', error);
     }
 
     // L3: 检查持久化存储
@@ -87,7 +92,12 @@ class TranslationCache {
           this.stats.hits.l3++;
           // 提升到 L1 和 L2
           this.memoryCache.set(key, entry);
-          this.sessionCache.set(key, entry);
+          this._evictMemoryCache();
+          try {
+            await chrome.storage.session.set({ [key]: entry });
+          } catch (e) {
+            // session storage 可能有配额限制，忽略
+          }
           logger.debug('L3 cache hit', { key });
           return { ...entry.data, cacheLevel: 'L3' };
         }
@@ -117,9 +127,12 @@ class TranslationCache {
     this.memoryCache.set(key, entry);
     this._evictMemoryCache();
 
-    // L2: 写入会话缓存
-    this.sessionCache.set(key, entry);
-    this._evictSessionCache();
+    // L2: 写入 chrome.storage.session（会话级）
+    try {
+      await chrome.storage.session.set({ [key]: entry });
+    } catch (error) {
+      logger.error('L2 session cache write error', error);
+    }
 
     // L3: 写入持久化存储
     try {
@@ -142,22 +155,22 @@ class TranslationCache {
   }
 
   /**
-   * 会话缓存淘汰
-   */
-  _evictSessionCache() {
-    if (this.sessionCache.size > this.maxMemorySize) {
-      const firstKey = this.sessionCache.keys().next().value;
-      this.sessionCache.delete(firstKey);
-    }
-  }
-
-  /**
    * 清除所有缓存
    */
   async clear() {
     // 清除内存缓存
     this.memoryCache.clear();
-    this.sessionCache.clear();
+
+    // 清除 session 缓存
+    try {
+      const sessionItems = await chrome.storage.session.get(null);
+      const sessionCacheKeys = Object.keys(sessionItems).filter(key => key.startsWith('trans_'));
+      if (sessionCacheKeys.length > 0) {
+        await chrome.storage.session.remove(sessionCacheKeys);
+      }
+    } catch (error) {
+      logger.error('Session cache clear error', error);
+    }
 
     // 清除持久化缓存
     try {
@@ -191,8 +204,7 @@ class TranslationCache {
       totalHits,
       total,
       hitRate: total > 0 ? (totalHits / total * 100).toFixed(2) + '%' : '0%',
-      memoryCacheSize: this.memoryCache.size,
-      sessionCacheSize: this.sessionCache.size
+      memoryCacheSize: this.memoryCache.size
     };
   }
 
@@ -204,7 +216,7 @@ class TranslationCache {
       const result = await chrome.storage.local.get('translationHistory');
       const history = result.translationHistory || [];
       
-      // 预加载最近 50 条历史到内存
+      // 预加载最近 50 条历史到内存和 session
       const recent = history.slice(0, 50);
       for (const item of recent) {
         const key = this.generateKey(item.sourceText, item.sourceLang, item.targetLang);
@@ -218,6 +230,11 @@ class TranslationCache {
           timestamp: item.timestamp
         };
         this.memoryCache.set(key, entry);
+        try {
+          await chrome.storage.session.set({ [key]: entry });
+        } catch (e) {
+          // 忽略 session 写入错误
+        }
       }
       
       logger.info('Cache warmup complete', { count: recent.length });

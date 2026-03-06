@@ -285,5 +285,9 @@
   "retranslating": {
     "message": "正在重新翻译...",
     "description": "正在重新翻译提示"
+  },
+  "translateSelectionShortcut": {
+    "message": "翻译选中文本",
+    "description": "快捷键翻译选中文本"
   }
 }

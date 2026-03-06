@@ -70,9 +70,11 @@ const TRANSLATION_APIS = [
       const data = await response.json();
       
       // Google 返回格式: [[["translated text","original text",null,null,10]],null,"en"]
+      // data[2] 是 API 检测到的源语言
       if (data && data[0]) {
         const translatedText = data[0].map(item => item[0]).join('');
-        return translatedText;
+        const detectedLang = data[2] || sourceLang;
+        return { translatedText, detectedLang };
       }
       
       throw new Error('PARSE_ERROR');
@@ -98,7 +100,9 @@ const TRANSLATION_APIS = [
         throw new Error(data.responseDetails || 'TRANSLATE_FAILED');
       }
       
-      return data.responseData.translatedText;
+      // MyMemory 也可能返回检测到的语言
+      const detectedLang = data.responseData.detectedLanguage || sourceLang;
+      return { translatedText: data.responseData.translatedText, detectedLang };
     }
   }
 ];
@@ -148,16 +152,24 @@ async function translateText(text, sourceLang, targetLang) {
     throw new Error(`文本超出限制，最多支持 ${MAX_TEXT_LENGTH} 个字符，当前 ${trimmedText.length} 个字符`);
   }
   
-  // 检测源语言
-  const detectedLang = detectLanguage(trimmedText);
+  // 使用正则做初步检测（仅用于 auto 模式下确定目标语言方向）
+  const heuristicLang = detectLanguage(trimmedText);
   
   // 确定实际的源语言和目标语言
-  let actualSourceLang = sourceLang === 'auto' ? detectedLang : sourceLang;
+  let actualSourceLang = sourceLang === 'auto' ? 'auto' : sourceLang;
   let actualTargetLang = targetLang;
   
   // 只有当目标语言也是 auto 时才智能选择
   if (targetLang === 'auto') {
-    // 中英互译：中文翻译成英文，其他翻译成中文
+    if (heuristicLang === 'zh-CN' || heuristicLang === 'zh-TW') {
+      actualTargetLang = 'en';
+    } else {
+      actualTargetLang = 'zh-CN';
+    }
+  }
+  
+  // 如果源语言和目标语言相同（非 auto 模式），智能切换
+  if (actualSourceLang !== 'auto' && actualSourceLang === actualTargetLang) {
     if (actualSourceLang === 'zh-CN' || actualSourceLang === 'zh-TW') {
       actualTargetLang = 'en';
     } else {
@@ -165,18 +177,12 @@ async function translateText(text, sourceLang, targetLang) {
     }
   }
   
-  // 如果源语言和目标语言相同，智能切换
-  if (actualSourceLang === actualTargetLang) {
-    if (actualSourceLang === 'zh-CN' || actualSourceLang === 'zh-TW') {
-      actualTargetLang = 'en';
-    } else {
-      actualTargetLang = 'zh-CN';
-    }
-  }
+  // 缓存使用启发式语言作为 key（auto 模式下）
+  const cacheSourceLang = actualSourceLang === 'auto' ? heuristicLang : actualSourceLang;
   
   logger.debug('翻译请求', { 
     text: trimmedText.substring(0, 50), 
-    detectedLang,
+    heuristicLang,
     sourceLang: actualSourceLang, 
     targetLang: actualTargetLang 
   });
@@ -184,50 +190,54 @@ async function translateText(text, sourceLang, targetLang) {
   // 检查缓存
   const settings = await getSettings();
   if (settings.cacheEnabled) {
-    const cached = await translationCache.get(trimmedText, actualSourceLang, actualTargetLang);
+    const cached = await translationCache.get(trimmedText, cacheSourceLang, actualTargetLang);
     if (cached) {
       logger.debug('缓存命中', { cacheLevel: cached.cacheLevel });
       return {
         ...cached,
-        detectedLang: actualSourceLang,
+        detectedLang: cached.sourceLang || cacheSourceLang,
         fromCache: true
       };
     }
   }
 
   // 分段翻译长文本
-  let translatedText;
+  let apiResult;
   if (trimmedText.length > API_CHUNK_SIZE) {
-    translatedText = await translateLongText(trimmedText, actualSourceLang, actualTargetLang);
+    const translatedText = await translateLongText(trimmedText, actualSourceLang, actualTargetLang);
+    apiResult = { translatedText, detectedLang: heuristicLang };
   } else {
-    // 短文本直接翻译（带重试）
-    translatedText = await translateWithRetry(trimmedText, actualSourceLang, actualTargetLang);
+    // 短文本直接翻译（带重试），API 会返回 { translatedText, detectedLang }
+    apiResult = await translateWithRetry(trimmedText, actualSourceLang, actualTargetLang);
   }
+
+  // 使用 API 返回的检测语言（比正则更准确）
+  const finalDetectedLang = apiResult.detectedLang || heuristicLang;
 
   const result = {
     sourceText: trimmedText,
-    translatedText,
-    sourceLang: actualSourceLang,
+    translatedText: apiResult.translatedText,
+    sourceLang: finalDetectedLang,
     targetLang: actualTargetLang
   };
 
   // 缓存结果
   if (settings.cacheEnabled) {
-    await translationCache.set(trimmedText, actualSourceLang, actualTargetLang, result);
+    await translationCache.set(trimmedText, finalDetectedLang, actualTargetLang, result);
   }
 
   // 保存历史
   await saveToHistory({
     sourceText: trimmedText,
-    translatedText,
-    sourceLang: actualSourceLang,
+    translatedText: apiResult.translatedText,
+    sourceLang: finalDetectedLang,
     targetLang: actualTargetLang,
     timestamp: Date.now()
   });
 
   return {
     ...result,
-    detectedLang: actualSourceLang,
+    detectedLang: finalDetectedLang,
     targetLang: actualTargetLang,
     fromCache: false
   };
@@ -239,13 +249,17 @@ async function translateLongText(text, sourceLang, targetLang) {
   logger.info('分段翻译', { totalChunks: chunks.length, textLength: text.length });
   
   const translatedChunks = [];
+  let firstDetectedLang = null;
   
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
     logger.debug(`翻译分段 ${i + 1}/${chunks.length}`, { chunkLength: chunk.length });
     
-    const translated = await translateWithRetry(chunk, sourceLang, targetLang);
-    translatedChunks.push(translated);
+    const result = await translateWithRetry(chunk, sourceLang, targetLang);
+    translatedChunks.push(result.translatedText);
+    if (!firstDetectedLang && result.detectedLang) {
+      firstDetectedLang = result.detectedLang;
+    }
     
     // 避免 API 限流，添加小延迟
     if (i < chunks.length - 1) {
@@ -253,7 +267,7 @@ async function translateLongText(text, sourceLang, targetLang) {
     }
   }
   
-  return translatedChunks.join('');
+  return { translatedText: translatedChunks.join(''), detectedLang: firstDetectedLang };
 }
 
 // 智能分割文本，尽量在句子边界分割
@@ -594,6 +608,16 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 
   if (command === 'translate-page') {
     await translatePageContent(tab.id, settings.targetLang);
+  } else if (command === 'translate-selection') {
+    // 快捷键触发选中文本翻译 — 直接通知 content script
+    try {
+      await injectContentScript(tab.id);
+      await chrome.tabs.sendMessage(tab.id, {
+        action: 'translateSelection'
+      });
+    } catch (error) {
+      logger.error('快捷键翻译选中文本失败', error);
+    }
   }
 });
 

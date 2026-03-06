@@ -14,5 +14,9 @@
   "translatePage": {
     "message": "Translate Page",
     "description": "Button to translate entire page"
+  },
+  "translateSelectionShortcut": {
+    "message": "Translate Selected Text",
+    "description": "Shortcut to translate selected text"
   }
 }
