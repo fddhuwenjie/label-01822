@@ -520,11 +520,29 @@ async function injectContentScript(tabId) {
 
 async function translatePageContent(tabId, targetLang) {
   try {
-    // 确保内容脚本已注入
-    await injectContentScript(tabId);
+    // 检查页面是否可注入
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.url || tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://')) {
+      logger.warn('无法在此页面翻译', { url: tab.url });
+      return false;
+    }
     
-    // 发送翻译命令
-    await chrome.tabs.sendMessage(tabId, {
+    // 尝试动态注入（如果静态注入未覆盖到的页面）
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        files: ['content/content.js']
+      });
+      await chrome.scripting.insertCSS({
+        target: { tabId },
+        files: ['content/content.css']
+      });
+    } catch (e) {
+      // 可能已经通过 manifest 静态注入，忽略
+    }
+    
+    // 发送翻译命令（不 await，因为翻译是长时间操作）
+    chrome.tabs.sendMessage(tabId, {
       action: 'translatePage',
       targetLang
     });

@@ -374,11 +374,27 @@ class TranslatorViewModel {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (tab) {
         const targetLang = this.elements.targetLang.value;
-        await this.sendMessage({ 
+        // 直接给 content script 发消息，不经过 service-worker 中转
+        // 先确保 content script 已注入
+        try {
+          await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            files: ['content/content.js']
+          });
+          await chrome.scripting.insertCSS({
+            target: { tabId: tab.id },
+            files: ['content/content.css']
+          });
+        } catch (e) {
+          // 可能已经注入或页面不支持，忽略
+        }
+        await chrome.tabs.sendMessage(tab.id, {
           action: 'translatePage',
-          targetLang 
+          targetLang
         });
         this.showToast('整页翻译已开始', 'success');
+        // 关闭 popup 让用户看到页面翻译效果
+        setTimeout(() => window.close(), 500);
       }
     } catch (error) {
       this.showToast('无法翻译此页面', 'error');

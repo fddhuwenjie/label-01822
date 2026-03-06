@@ -800,46 +800,53 @@
   // ============================================================================
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    (async () => {
-      switch (message.action) {
-        case 'showTranslation':
-          const selection = window.getSelection();
-          let position = { x: 100, y: 100 };
-          
-          if (selection.rangeCount > 0) {
-            const range = selection.getRangeAt(0);
-            const rect = range.getBoundingClientRect();
-            position = {
-              x: rect.left + window.scrollX,
-              y: rect.bottom + window.scrollY
-            };
-          }
-          
-          await createPopup(message.data, position);
-          break;
-
-        case 'showError':
-          showErrorPopup(message.error, { x: 100, y: 100 });
-          break;
-
-        case 'translateSelection':
-          translateSelection();
-          break;
-
-        case 'translatePage':
-          translatePage(message.targetLang);
-          break;
-
-        case 'getPageTranslationStatus':
-          sendResponse({ 
-            isTranslated: isPageTranslated,
-            targetLang: currentTargetLang
-          });
-          break;
+    switch (message.action) {
+      case 'showTranslation': {
+        const selection = window.getSelection();
+        let position = { x: 100, y: 100 };
+        
+        if (selection.rangeCount > 0) {
+          const range = selection.getRangeAt(0);
+          const rect = range.getBoundingClientRect();
+          position = {
+            x: rect.left + window.scrollX,
+            y: rect.bottom + window.scrollY
+          };
+        }
+        
+        createPopup(message.data, position);
+        sendResponse({ success: true });
+        break;
       }
-    })();
+
+      case 'showError':
+        showToast(message.error || '翻译失败');
+        sendResponse({ success: true });
+        break;
+
+      case 'translateSelection':
+        translateSelection();
+        sendResponse({ success: true });
+        break;
+
+      case 'translatePage':
+        // 立即响应确认收到，然后异步执行翻译
+        sendResponse({ success: true });
+        translatePage(message.targetLang);
+        break;
+
+      case 'getPageTranslationStatus':
+        sendResponse({ 
+          isTranslated: isPageTranslated,
+          targetLang: currentTargetLang
+        });
+        break;
+
+      default:
+        sendResponse({ error: 'unknown action' });
+    }
     
-    return true;
+    return false; // 同步响应，不需要保持消息通道
   });
 
   // ============================================================================
