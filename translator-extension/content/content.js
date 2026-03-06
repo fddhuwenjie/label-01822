@@ -500,9 +500,6 @@
   // 整页翻译
   // ============================================================================
 
-  // 批量翻译分隔符（使用管道符标记，翻译 API 通常会保留）
-  const BATCH_SEPARATOR = '\n\n||||\n\n';
-
   async function translatePage(targetLang = null) {
     if (!targetLang) {
       targetLang = await getTargetLanguage();
@@ -515,96 +512,57 @@
     }
 
     const textNodes = getTextNodes(document.body);
-    
-    showPageIndicator(true, 0, textNodes.length);
-    // 语言切换器在翻译完成后再显示，避免和进度指示器重叠
-
-    let translated = 0;
-    // 将文本节点按批次合并，每批总字符数不超过 4500（留余量给分隔符）
-    const maxBatchChars = 4500;
-    let batchNodes = [];
-    let batchTexts = [];
-    let batchCharCount = 0;
-
-    const flushBatch = async () => {
-      if (batchNodes.length === 0) return;
-      const nodesToTranslate = [...batchNodes];
-      const textsToTranslate = [...batchTexts];
-      batchNodes = [];
-      batchTexts = [];
-      batchCharCount = 0;
-
-      const combinedText = textsToTranslate.join(BATCH_SEPARATOR);
-
-      try {
-        const response = await translate(combinedText, 'auto', targetLang);
-        if (!response.error && response.translatedText) {
-          const translatedParts = response.translatedText.split('||||');
-          // 如果分隔符拆分数量匹配，批量赋值
-          if (translatedParts.length >= nodesToTranslate.length) {
-            for (let j = 0; j < nodesToTranslate.length; j++) {
-              const node = nodesToTranslate[j];
-              const originalText = textsToTranslate[j];
-              const translatedText = (translatedParts[j] || '').trim();
-              if (translatedText) {
-                originalContent.set(node, originalText);
-                node.textContent = translatedText;
-                if (node.parentElement) {
-                  node.parentElement.classList.add(TRANSLATED_CLASS);
-                  node.parentElement.setAttribute(ORIGINAL_ATTR, originalText);
-                }
-              }
-            }
-          } else {
-            // 分隔符被破坏，回退到逐个翻译
-            for (let j = 0; j < nodesToTranslate.length; j++) {
-              try {
-                const singleResp = await translate(textsToTranslate[j], 'auto', targetLang);
-                if (!singleResp.error && singleResp.translatedText) {
-                  const node = nodesToTranslate[j];
-                  originalContent.set(node, textsToTranslate[j]);
-                  node.textContent = singleResp.translatedText;
-                  if (node.parentElement) {
-                    node.parentElement.classList.add(TRANSLATED_CLASS);
-                    node.parentElement.setAttribute(ORIGINAL_ATTR, textsToTranslate[j]);
-                  }
-                }
-              } catch (e) {
-                console.error('单条翻译失败:', e);
-              }
-            }
-          }
-        }
-      } catch (error) {
-        console.error('批量翻译失败:', error);
-      }
-
-      translated += nodesToTranslate.length;
-      showPageIndicator(true, translated, textNodes.length);
-    };
-
-    for (let i = 0; i < textNodes.length; i++) {
-      const node = textNodes[i];
-      const text = node.textContent.trim();
-      if (text.length < 2 || text.length > 5000) continue;
-
-      // 如果加入当前文本会超出批次限制，先刷新当前批次
-      if (batchCharCount + text.length + BATCH_SEPARATOR.length > maxBatchChars && batchNodes.length > 0) {
-        await flushBatch();
-        // 批次间小延迟避免限流
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-
-      batchNodes.push(node);
-      batchTexts.push(text);
-      batchCharCount += text.length + BATCH_SEPARATOR.length;
+    if (textNodes.length === 0) {
+      showToast('没有找到可翻译的文本');
+      return;
     }
 
-    // 刷新最后一批
-    await flushBatch();
+    // 过滤有效文本节点
+    const validNodes = [];
+    for (const node of textNodes) {
+      const text = node.textContent.trim();
+      if (text.length >= 2 && text.length <= 5000) {
+        validNodes.push({ node, text });
+      }
+    }
+
+    showPageIndicator(true, 0, validNodes.length);
+
+    let translated = 0;
+    const concurrency = 3; // 并发数
+
+    // 并发控制翻译（每个节点独立请求，不再拼接分隔符）
+    for (let i = 0; i < validNodes.length; i += concurrency) {
+      const batch = validNodes.slice(i, i + concurrency);
+
+      await Promise.all(batch.map(async ({ node, text }) => {
+        try {
+          const response = await translate(text, 'auto', targetLang);
+          if (response && response.translatedText && typeof response.translatedText === 'string') {
+            originalContent.set(node, text);
+            node.textContent = response.translatedText;
+            if (node.parentElement) {
+              node.parentElement.classList.add(TRANSLATED_CLASS);
+              node.parentElement.setAttribute(ORIGINAL_ATTR, text);
+            }
+          }
+        } catch (error) {
+          console.error('翻译节点失败:', error);
+        }
+      }));
+
+      translated += batch.length;
+      showPageIndicator(true, translated, validNodes.length);
+
+      // 批次间延迟避免限流
+      if (i + concurrency < validNodes.length) {
+        await new Promise(resolve => setTimeout(resolve, 150));
+      }
+    }
 
     isPageTranslated = true;
-    showPageIndicator(false);
+    // 翻译完成：隐藏进度，显示语言切换器
+    hidePageIndicator();
     showLanguageSwitcher();
     showToast('页面已翻译');
   }
@@ -620,7 +578,11 @@
     
     originalContent.clear();
     isPageTranslated = false;
-    hideLanguageSwitcher();
+    
+    // 移除语言切换器
+    const switcher = document.getElementById(LANG_SWITCHER_ID);
+    if (switcher) switcher.remove();
+    
     showToast('已恢复原文');
   }
 
@@ -628,68 +590,41 @@
     if (!isPageTranslated) return;
     
     currentTargetLang = newTargetLang;
-    showToast('正在重新翻译...');
-    
     const entries = Array.from(originalContent.entries());
-    const maxBatchChars = 4500;
-    let batchEntries = [];
-    let batchTexts = [];
-    let batchCharCount = 0;
 
-    const flushBatch = async () => {
-      if (batchEntries.length === 0) return;
-      const entriesToProcess = [...batchEntries];
-      const textsToProcess = [...batchTexts];
-      batchEntries = [];
-      batchTexts = [];
-      batchCharCount = 0;
+    showPageIndicator(true, 0, entries.length);
+    // 翻译期间隐藏语言切换器
+    const switcher = document.getElementById(LANG_SWITCHER_ID);
+    if (switcher) switcher.style.display = 'none';
 
-      const combinedText = textsToProcess.join(BATCH_SEPARATOR);
-      try {
-        const response = await translate(combinedText, 'auto', newTargetLang);
-        if (!response.error && response.translatedText) {
-          const parts = response.translatedText.split('||||');
-          if (parts.length >= entriesToProcess.length) {
-            for (let j = 0; j < entriesToProcess.length; j++) {
-              const [node] = entriesToProcess[j];
-              const translatedText = (parts[j] || '').trim();
-              if (translatedText) {
-                node.textContent = translatedText;
-              }
-            }
-          } else {
-            // 回退逐个翻译
-            for (let j = 0; j < entriesToProcess.length; j++) {
-              try {
-                const singleResp = await translate(textsToProcess[j], 'auto', newTargetLang);
-                if (!singleResp.error && singleResp.translatedText) {
-                  const [node] = entriesToProcess[j];
-                  node.textContent = singleResp.translatedText;
-                }
-              } catch (e) { /* ignore */ }
-            }
+    let translated = 0;
+    const concurrency = 3;
+
+    for (let i = 0; i < entries.length; i += concurrency) {
+      const batch = entries.slice(i, i + concurrency);
+
+      await Promise.all(batch.map(async ([node, originalText]) => {
+        try {
+          const response = await translate(originalText, 'auto', newTargetLang);
+          if (response && response.translatedText && typeof response.translatedText === 'string') {
+            node.textContent = response.translatedText;
           }
+        } catch (error) {
+          console.error('重新翻译失败:', error);
         }
-      } catch (error) {
-        console.error('重新翻译失败:', error);
+      }));
+
+      translated += batch.length;
+      showPageIndicator(true, translated, entries.length);
+
+      if (i + concurrency < entries.length) {
+        await new Promise(resolve => setTimeout(resolve, 150));
       }
-    };
-
-    for (const entry of entries) {
-      const [, originalText] = entry;
-      if (originalText.length > 5000) continue;
-
-      if (batchCharCount + originalText.length + BATCH_SEPARATOR.length > maxBatchChars && batchEntries.length > 0) {
-        await flushBatch();
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-
-      batchEntries.push(entry);
-      batchTexts.push(originalText);
-      batchCharCount += originalText.length + BATCH_SEPARATOR.length;
     }
 
-    await flushBatch();
+    hidePageIndicator();
+    // 重新显示语言切换器
+    if (switcher) switcher.style.display = '';
     showToast('页面已翻译');
   }
 
@@ -727,7 +662,7 @@
   }
 
   // ============================================================================
-  // 页面指示器
+  // 页面指示器（翻译进度）
   // ============================================================================
 
   function showPageIndicator(show, current = 0, total = 0) {
@@ -752,61 +687,61 @@
           <div class="stp-progress-fill" style="width: ${progress}%"></div>
         </div>
       `;
-    } else {
-      indicator?.remove();
+      indicator.style.display = '';
     }
   }
 
+  function hidePageIndicator() {
+    const indicator = document.getElementById(PAGE_INDICATOR_ID);
+    if (indicator) indicator.remove();
+  }
+
   // ============================================================================
-  // 语言切换器
+  // 语言切换器（翻译完成后显示）
   // ============================================================================
 
   async function showLanguageSwitcher() {
-    let switcher = document.getElementById(LANG_SWITCHER_ID);
-    
-    if (!switcher) {
-      const languages = await chrome.runtime.sendMessage({ action: 'getLanguages' });
-      
-      switcher = document.createElement('div');
-      switcher.id = LANG_SWITCHER_ID;
-      
-      const options = Object.entries(languages)
-        .filter(([code]) => code !== 'auto')
-        .map(([code, name]) => `<option value="${code}" ${code === currentTargetLang ? 'selected' : ''}>${name}</option>`)
-        .join('');
-      
-      switcher.innerHTML = `
-        <div class="stp-switcher-content">
-          <span class="stp-switcher-label">目标语言:</span>
-          <select class="stp-switcher-select">${options}</select>
-          <button class="stp-switcher-restore" title="恢复原文">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/>
-              <path d="M3 3v5h5"/>
-            </svg>
-          </button>
-        </div>
-      `;
-      
-      document.body.appendChild(switcher);
-      
-      // 语言切换事件
-      const select = switcher.querySelector('.stp-switcher-select');
-      select.addEventListener('change', (e) => {
-        retranslatePageWithLang(e.target.value);
-      });
-      
-      // 恢复原文按钮
-      const restoreBtn = switcher.querySelector('.stp-switcher-restore');
-      restoreBtn.addEventListener('click', restoreOriginalPage);
-    }
-    
-    switcher.classList.add('stp-visible');
-  }
+    // 确保先移除旧的
+    const old = document.getElementById(LANG_SWITCHER_ID);
+    if (old) old.remove();
 
-  function hideLanguageSwitcher() {
-    const switcher = document.getElementById(LANG_SWITCHER_ID);
-    switcher?.remove();
+    const languages = await chrome.runtime.sendMessage({ action: 'getLanguages' });
+    
+    const switcher = document.createElement('div');
+    switcher.id = LANG_SWITCHER_ID;
+    
+    const options = Object.entries(languages)
+      .filter(([code]) => code !== 'auto')
+      .map(([code, name]) => `<option value="${code}" ${code === currentTargetLang ? 'selected' : ''}>${name}</option>`)
+      .join('');
+    
+    switcher.innerHTML = `
+      <div class="stp-switcher-content">
+        <span class="stp-switcher-label">目标语言:</span>
+        <select class="stp-switcher-select">${options}</select>
+        <button class="stp-switcher-restore" title="恢复原文">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+        </button>
+      </div>
+    `;
+    
+    document.body.appendChild(switcher);
+    
+    // 语言切换事件
+    const select = switcher.querySelector('.stp-switcher-select');
+    select.addEventListener('change', (e) => {
+      retranslatePageWithLang(e.target.value);
+    });
+    
+    // 恢复原文按钮
+    const restoreBtn = switcher.querySelector('.stp-switcher-restore');
+    restoreBtn.addEventListener('click', restoreOriginalPage);
+    
+    // 添加可见类
+    requestAnimationFrame(() => switcher.classList.add('stp-visible'));
   }
 
   // ============================================================================
