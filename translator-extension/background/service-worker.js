@@ -465,6 +465,12 @@ function setupContextMenu() {
       title: '翻译整页',
       contexts: ['page']
     });
+
+    chrome.contextMenus.create({
+      id: 'open-popup',
+      title: '打开翻译面板',
+      contexts: ['page', 'action']
+    });
     
     logger.info('右键菜单已创建');
   });
@@ -529,6 +535,13 @@ chrome.runtime.onInstalled.addListener((details) => {
   chrome.storage.sync.get('settings', (result) => {
     if (!result.settings) {
       chrome.storage.sync.set({ settings: DEFAULT_SETTINGS });
+    } else {
+      // 同步一键翻译模式的 popup 状态
+      if (result.settings.oneClickPageTranslate) {
+        chrome.action.setPopup({ popup: '' });
+      } else {
+        chrome.action.setPopup({ popup: 'popup/popup.html' });
+      }
     }
   });
   
@@ -558,6 +571,17 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   } else if (info.menuItemId === 'translate-page') {
     const settings = await getSettings();
     await translatePageContent(tab.id, settings.targetLang);
+  } else if (info.menuItemId === 'open-popup') {
+    // 恢复 popup 模式并关闭一键翻译
+    await saveSettings({ oneClickPageTranslate: false });
+    await chrome.action.setPopup({ popup: 'popup/popup.html' });
+    // 用独立窗口打开面板作为临时入口
+    chrome.windows.create({
+      url: chrome.runtime.getURL('popup/popup.html'),
+      type: 'popup',
+      width: 400,
+      height: 600
+    });
   }
 });
 
@@ -631,11 +655,21 @@ async function handleMessage(message, sender) {
     case 'detectLanguage':
       return { language: detectLanguage(message.text) };
     
-    case 'translatePage':
+    case 'translatePage': {
+      let tabId;
       if (sender.tab) {
-        return await translatePageContent(sender.tab.id, message.targetLang);
+        // 来自 content script
+        tabId = sender.tab.id;
+      } else {
+        // 来自 popup，需要查询当前活动标签页
+        const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        tabId = activeTab?.id;
+      }
+      if (tabId) {
+        return await translatePageContent(tabId, message.targetLang);
       }
       return { error: '无法获取标签页' };
+    }
     
     case 'setDebugMode':
       await chrome.storage.local.set({ debugMode: message.enabled });
@@ -656,5 +690,19 @@ async function handleMessage(message, sender) {
 self.addEventListener('activate', () => {
   logger.info('Service Worker 已激活');
 });
+
+// Service Worker 启动时同步一键翻译模式的 popup 状态
+(async () => {
+  try {
+    const settings = await getSettings();
+    if (settings.oneClickPageTranslate) {
+      await chrome.action.setPopup({ popup: '' });
+    } else {
+      await chrome.action.setPopup({ popup: 'popup/popup.html' });
+    }
+  } catch (e) {
+    // 忽略启动时的错误
+  }
+})();
 
 logger.info('Smart Translator Service Worker 已加载');
