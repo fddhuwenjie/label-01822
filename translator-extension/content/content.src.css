@@ -1,5 +1,5 @@
-/* Tailwind CSS - Content Script Source */
-@tailwind base;
+/* Content Script 样式 - 不使用 @tailwind base 避免污染宿主页面 */
+/* 仅引入 components 和 utilities 层（不含 preflight 全局重置） */
 @tailwind components;
 @tailwind utilities;
 
