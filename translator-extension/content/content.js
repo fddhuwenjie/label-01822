@@ -500,8 +500,8 @@
   // 整页翻译
   // ============================================================================
 
-  // 批量翻译分隔符（使用不太可能出现在正常文本中的标记）
-  const BATCH_SEPARATOR = '\n\u2063\n';
+  // 批量翻译分隔符（使用管道符标记，翻译 API 通常会保留）
+  const BATCH_SEPARATOR = '\n\n||||\n\n';
 
   async function translatePage(targetLang = null) {
     if (!targetLang) {
@@ -517,7 +517,7 @@
     const textNodes = getTextNodes(document.body);
     
     showPageIndicator(true, 0, textNodes.length);
-    showLanguageSwitcher();
+    // 语言切换器在翻译完成后再显示，避免和进度指示器重叠
 
     let translated = 0;
     // 将文本节点按批次合并，每批总字符数不超过 4500（留余量给分隔符）
@@ -538,18 +538,39 @@
 
       try {
         const response = await translate(combinedText, 'auto', targetLang);
-        if (!response.error) {
-          const translatedParts = response.translatedText.split(BATCH_SEPARATOR);
-          for (let j = 0; j < nodesToTranslate.length; j++) {
-            const node = nodesToTranslate[j];
-            const originalText = textsToTranslate[j];
-            const translatedText = (translatedParts[j] || '').trim();
-            if (translatedText) {
-              originalContent.set(node, originalText);
-              node.textContent = translatedText;
-              if (node.parentElement) {
-                node.parentElement.classList.add(TRANSLATED_CLASS);
-                node.parentElement.setAttribute(ORIGINAL_ATTR, originalText);
+        if (!response.error && response.translatedText) {
+          const translatedParts = response.translatedText.split('||||');
+          // 如果分隔符拆分数量匹配，批量赋值
+          if (translatedParts.length >= nodesToTranslate.length) {
+            for (let j = 0; j < nodesToTranslate.length; j++) {
+              const node = nodesToTranslate[j];
+              const originalText = textsToTranslate[j];
+              const translatedText = (translatedParts[j] || '').trim();
+              if (translatedText) {
+                originalContent.set(node, originalText);
+                node.textContent = translatedText;
+                if (node.parentElement) {
+                  node.parentElement.classList.add(TRANSLATED_CLASS);
+                  node.parentElement.setAttribute(ORIGINAL_ATTR, originalText);
+                }
+              }
+            }
+          } else {
+            // 分隔符被破坏，回退到逐个翻译
+            for (let j = 0; j < nodesToTranslate.length; j++) {
+              try {
+                const singleResp = await translate(textsToTranslate[j], 'auto', targetLang);
+                if (!singleResp.error && singleResp.translatedText) {
+                  const node = nodesToTranslate[j];
+                  originalContent.set(node, textsToTranslate[j]);
+                  node.textContent = singleResp.translatedText;
+                  if (node.parentElement) {
+                    node.parentElement.classList.add(TRANSLATED_CLASS);
+                    node.parentElement.setAttribute(ORIGINAL_ATTR, textsToTranslate[j]);
+                  }
+                }
+              } catch (e) {
+                console.error('单条翻译失败:', e);
               }
             }
           }
@@ -584,6 +605,7 @@
 
     isPageTranslated = true;
     showPageIndicator(false);
+    showLanguageSwitcher();
     showToast('页面已翻译');
   }
 
@@ -625,13 +647,26 @@
       const combinedText = textsToProcess.join(BATCH_SEPARATOR);
       try {
         const response = await translate(combinedText, 'auto', newTargetLang);
-        if (!response.error) {
-          const parts = response.translatedText.split(BATCH_SEPARATOR);
-          for (let j = 0; j < entriesToProcess.length; j++) {
-            const [node] = entriesToProcess[j];
-            const translatedText = (parts[j] || '').trim();
-            if (translatedText) {
-              node.textContent = translatedText;
+        if (!response.error && response.translatedText) {
+          const parts = response.translatedText.split('||||');
+          if (parts.length >= entriesToProcess.length) {
+            for (let j = 0; j < entriesToProcess.length; j++) {
+              const [node] = entriesToProcess[j];
+              const translatedText = (parts[j] || '').trim();
+              if (translatedText) {
+                node.textContent = translatedText;
+              }
+            }
+          } else {
+            // 回退逐个翻译
+            for (let j = 0; j < entriesToProcess.length; j++) {
+              try {
+                const singleResp = await translate(textsToProcess[j], 'auto', newTargetLang);
+                if (!singleResp.error && singleResp.translatedText) {
+                  const [node] = entriesToProcess[j];
+                  node.textContent = singleResp.translatedText;
+                }
+              } catch (e) { /* ignore */ }
             }
           }
         }

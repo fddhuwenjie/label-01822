@@ -204,10 +204,10 @@ async function translateText(text, sourceLang, targetLang) {
   // 分段翻译长文本
   let apiResult;
   if (trimmedText.length > API_CHUNK_SIZE) {
-    const translatedText = await translateLongText(trimmedText, actualSourceLang, actualTargetLang);
-    apiResult = { translatedText, detectedLang: heuristicLang };
+    // translateLongText 已经返回 { translatedText, detectedLang }
+    apiResult = await translateLongText(trimmedText, actualSourceLang, actualTargetLang);
   } else {
-    // 短文本直接翻译（带重试），API 会返回 { translatedText, detectedLang }
+    // 短文本直接翻译（带重试），API 返回 { translatedText, detectedLang }
     apiResult = await translateWithRetry(trimmedText, actualSourceLang, actualTargetLang);
   }
 
