@@ -8,6 +8,9 @@ import { createLogger } from '../core/logger.js';
 
 const logger = createLogger('ServiceWorker');
 
+// 初始化 logger（加载持久化的统计数据）
+logger.init();
+
 // ============================================================================
 // 常量配置
 // ============================================================================
@@ -313,6 +316,7 @@ function splitTextIntoChunks(text, maxLength) {
 // 带重试和备用 API 的翻译
 async function translateWithRetry(text, sourceLang, targetLang) {
   let lastError;
+  const callStart = Date.now();
   
   // 尝试所有 API
   for (let apiIdx = 0; apiIdx < TRANSLATION_APIS.length; apiIdx++) {
@@ -325,7 +329,11 @@ async function translateWithRetry(text, sourceLang, targetLang) {
         logger.debug(`使用 ${api.name} API (尝试 ${attempt + 1})`);
         const startTime = logger.time('API调用');
         const result = await api.translate(text, sourceLang, targetLang);
-        logger.timeEnd('API调用', startTime);
+        const elapsed = logger.timeEnd('API调用', startTime);
+        
+        // 记录成功
+        logger.recordApiCall(true);
+        logger.recordPerf('translateLatency', elapsed);
         
         // 成功后记住这个 API
         currentApiIndex = actualIdx;
@@ -348,7 +356,9 @@ async function translateWithRetry(text, sourceLang, targetLang) {
     }
   }
   
-  // 所有 API 都失败
+  // 所有 API 都失败 — 记录失败
+  logger.recordApiCall(false);
+  logger.recordPerf('translateLatency', Date.now() - callStart);
   logger.error('所有翻译 API 都失败', lastError);
   
   // 返回友好的错误信息
@@ -722,6 +732,12 @@ async function handleMessage(message, sender) {
     
     case 'getErrorLogs':
       return await logger.getErrorLogs();
+    
+    case 'getApiStats':
+      return logger.getApiStats();
+    
+    case 'getPerfMetrics':
+      return await logger.getPerfMetrics();
     
     default:
       throw new Error('未知操作: ' + message.action);

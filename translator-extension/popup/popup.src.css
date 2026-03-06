@@ -553,6 +553,25 @@
     color: var(--text-tertiary);
   }
 
+  /* 调试统计面板 */
+  .debug-stats-panel {
+    @apply p-3 mb-2;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 12px;
+  }
+
+  .debug-stat-row {
+    @apply flex items-center justify-between py-1;
+    color: var(--text-secondary);
+  }
+
+  .debug-stat-row span:last-child {
+    @apply font-medium;
+    color: var(--text);
+  }
+
   /* 加载遮罩 */
   .loading-overlay {
     @apply absolute inset-0 flex flex-col items-center justify-center gap-4 z-[100];

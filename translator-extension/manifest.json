@@ -40,8 +40,7 @@
   ],
   "host_permissions": [
     "https://translate.googleapis.com/*",
-    "https://api.mymemory.translated.net/*",
-    "<all_urls>"
+    "https://api.mymemory.translated.net/*"
   ],
   "commands": {
     "_execute_action": {
@@ -68,7 +67,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["assets/*"],
+      "resources": ["assets/*", "popup/modules/*"],
       "matches": ["<all_urls>"]
     }
   ]
