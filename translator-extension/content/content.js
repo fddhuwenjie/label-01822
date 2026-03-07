@@ -541,10 +541,6 @@
           if (response && response.translatedText && typeof response.translatedText === 'string') {
             originalContent.set(node, text);
             node.textContent = response.translatedText;
-            if (node.parentElement) {
-              node.parentElement.classList.add(TRANSLATED_CLASS);
-              node.parentElement.setAttribute(ORIGINAL_ATTR, text);
-            }
           }
         } catch (error) {
           console.error('翻译节点失败:', error);
@@ -570,10 +566,6 @@
   function restoreOriginalPage() {
     for (const [node, originalText] of originalContent) {
       node.textContent = originalText;
-      if (node.parentElement) {
-        node.parentElement.classList.remove(TRANSLATED_CLASS);
-        node.parentElement.removeAttribute(ORIGINAL_ATTR);
-      }
     }
     
     originalContent.clear();
