@@ -436,13 +436,7 @@
 
   /* 已翻译标记 */
   .smart-translator-translated {
-    @apply relative;
-  }
-
-  .smart-translator-translated::before {
-    @apply absolute left-[-3px] top-0 bottom-0 w-[3px] rounded-sm opacity-40;
-    content: '';
-    background: var(--stp-primary);
+    /* 翻译标记：不添加视觉指示器，避免干扰页面布局 */
   }
 
   /* 滚动条 */
