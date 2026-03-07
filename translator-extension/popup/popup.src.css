@@ -131,33 +131,87 @@
     background: var(--border);
   }
 
-  /* 视图 */
-  .view {
-    @apply flex-col flex-1 p-4 overflow-y-auto;
+  /* 模态弹窗 */
+  .modal-overlay {
+    @apply fixed inset-0 z-50 flex items-center justify-center;
     display: none;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(2px);
+    animation: fadeIn 0.2s ease;
   }
 
-  .view.active {
-    @apply flex;
+  .modal-overlay.active {
+    display: flex;
   }
 
-  .view-header {
-    @apply flex items-center justify-between mb-4;
+  .modal-content {
+    @apply flex flex-col w-full max-h-[90%] overflow-y-auto;
+    background: var(--bg);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    margin: 12px;
+    animation: slideUp 0.25s ease;
   }
 
-  .back-btn {
-    @apply inline-flex items-center gap-2 py-2 px-3 bg-transparent border-none text-[15px] font-semibold cursor-pointer;
-    border-radius: var(--radius);
+  .modal-header {
+    @apply flex items-center justify-between py-3 px-4 sticky top-0 z-10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .modal-title {
+    @apply text-[15px] font-semibold;
     color: var(--text);
+  }
+
+  .modal-close-btn {
+    @apply inline-flex items-center justify-center w-8 h-8 bg-transparent border-none rounded-lg cursor-pointer;
+    color: var(--text-secondary);
     transition: all var(--transition);
   }
 
-  .back-btn:hover {
+  .modal-close-btn:hover {
     background: var(--bg-tertiary);
+    color: var(--text);
   }
 
-  .back-btn svg {
+  .modal-close-btn svg {
     @apply w-[18px] h-[18px];
+  }
+
+  .modal-footer {
+    @apply py-3 px-4 sticky bottom-0;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+
+  .danger-btn {
+    @apply w-full py-2 text-[13px] font-medium text-white cursor-pointer;
+    background: var(--error);
+    border: none;
+    border-radius: var(--radius);
+    transition: all var(--transition);
+  }
+
+  .danger-btn:hover {
+    opacity: 0.9;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  /* 主视图始终可见 */
+  #main-view {
+    @apply flex flex-col flex-1 p-4 overflow-y-auto;
   }
 
   /* 语言选择器 */
@@ -378,7 +432,7 @@
 
   /* 历史记录 */
   .history-filters {
-    @apply flex gap-2 mb-3 flex-wrap;
+    @apply flex gap-2 mb-3 flex-wrap px-4 pt-4;
   }
 
   .filter-btn {
@@ -402,7 +456,7 @@
   }
 
   .search-box {
-    @apply flex items-center gap-2.5 py-2.5 px-3 mb-4;
+    @apply flex items-center gap-2.5 py-2.5 px-3 mb-4 mx-4;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -427,7 +481,7 @@
   }
 
   .history-list {
-    @apply flex-1 overflow-y-auto;
+    @apply flex-1 overflow-y-auto px-4 pb-4;
   }
 
   .history-item {
@@ -469,7 +523,7 @@
 
   /* 设置 */
   .settings-list {
-    @apply flex flex-col gap-4;
+    @apply flex flex-col gap-4 p-4;
   }
 
   .setting-item {

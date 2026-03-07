@@ -33,7 +33,7 @@
     </header>
 
     <!-- 主视图 -->
-    <main id="main-view" class="view active">
+    <main id="main-view">
       <!-- 语言选择器 -->
       <div class="lang-selector">
         <div class="lang-select-wrapper">
@@ -110,155 +110,161 @@
       </div>
     </main>
 
-    <!-- 历史记录视图 -->
-    <section id="history-view" class="view">
-      <div class="view-header">
-        <button class="back-btn" data-view="main">
+    <!-- 历史记录弹窗 -->
+    <div id="history-modal" class="modal-overlay">
+      <section id="history-view" class="modal-content">
+        <div class="modal-header">
+          <span class="modal-title">历史记录</span>
+          <button class="modal-close-btn" data-view="main" title="关闭">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+        
+        <!-- 分类筛选 -->
+        <div class="history-filters">
+          <button class="filter-btn active" data-filter="all">全部</button>
+          <button class="filter-btn" data-filter="today">今天</button>
+          <button class="filter-btn" data-filter="week">本周</button>
+          <button class="filter-btn" data-filter="month">本月</button>
+          <button class="filter-btn" data-filter="older">更早</button>
+        </div>
+        
+        <div class="search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M19 12H5M12 19l-7-7 7-7"/>
+            <circle cx="11" cy="11" r="8"/>
+            <path d="M21 21l-4.35-4.35"/>
           </svg>
-          <span>历史记录</span>
-        </button>
-        <button id="btn-clear-history" class="text-btn danger">清空全部</button>
-      </div>
-      
-      <!-- 分类筛选 -->
-      <div class="history-filters">
-        <button class="filter-btn active" data-filter="all">全部</button>
-        <button class="filter-btn" data-filter="today">今天</button>
-        <button class="filter-btn" data-filter="week">本周</button>
-        <button class="filter-btn" data-filter="month">本月</button>
-        <button class="filter-btn" data-filter="older">更早</button>
-      </div>
-      
-      <div class="search-box">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/>
-          <path d="M21 21l-4.35-4.35"/>
-        </svg>
-        <input type="text" id="history-search" placeholder="搜索历史记录...">
-      </div>
-      <div id="history-list" class="history-list">
-        <div class="empty-state">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
-          </svg>
-          <p>暂无翻译历史</p>
+          <input type="text" id="history-search" placeholder="搜索历史记录...">
         </div>
-      </div>
-    </section>
-
-    <!-- 设置视图 -->
-    <section id="settings-view" class="view">
-      <div class="view-header">
-        <button class="back-btn" data-view="main">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M19 12H5M12 19l-7-7 7-7"/>
-          </svg>
-          <span>设置</span>
-        </button>
-      </div>
-      <div class="settings-list">
-        <!-- 主题 -->
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">主题</span>
-            <span class="setting-desc">选择您喜欢的主题模式</span>
-          </div>
-          <select id="setting-theme" class="setting-select">
-            <option value="light">浅色</option>
-            <option value="dark">深色</option>
-            <option value="system">跟随系统</option>
-          </select>
-        </div>
-
-        <!-- 默认目标语言 -->
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">默认目标语言</span>
-            <span class="setting-desc">翻译时默认使用的目标语言</span>
-          </div>
-          <select id="setting-target-lang" class="setting-select"></select>
-        </div>
-
-        <!-- 快捷键 -->
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">快捷键</span>
-            <span class="setting-desc">启用翻译快捷键</span>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="setting-shortcuts">
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
-
-        <!-- 缓存 -->
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">翻译缓存</span>
-            <span class="setting-desc">缓存翻译结果以加快响应速度</span>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="setting-cache">
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
-
-        <!-- 调试模式 -->
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">调试模式</span>
-            <span class="setting-desc">启用详细日志记录</span>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="setting-debug">
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
-
-        <!-- 一键整页翻译 -->
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">一键整页翻译</span>
-            <span class="setting-desc">点击工具栏图标直接翻译整页（右键图标可恢复面板）</span>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="setting-one-click">
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
-
-        <!-- 清除缓存 -->
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">清除缓存</span>
-            <span class="setting-desc">删除所有已缓存的翻译结果</span>
-          </div>
-          <button id="btn-clear-cache" class="action-btn">清除</button>
-        </div>
-
-        <!-- API 统计（只读） -->
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">API 统计</span>
-            <span class="setting-desc">当前窗口期的请求与错误率</span>
+        <div id="history-list" class="history-list">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+            <p>暂无翻译历史</p>
           </div>
         </div>
-        <div id="debug-stats" class="debug-stats-panel">
-          <div class="debug-stat-row"><span>加载中...</span></div>
+        <div class="modal-footer">
+          <button id="btn-clear-history" class="action-btn danger-btn">清空全部</button>
         </div>
+      </section>
+    </div>
 
-        <!-- 关于 -->
-        <div class="setting-item about">
-          <div class="about-info">
-            <span class="about-title">智能翻译</span>
-            <span class="about-version">版本 1.0.0</span>
+    <!-- 设置弹窗 -->
+    <div id="settings-modal" class="modal-overlay">
+      <section id="settings-view" class="modal-content">
+        <div class="modal-header">
+          <span class="modal-title">设置</span>
+          <button class="modal-close-btn" data-view="main" title="关闭">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+        <div class="settings-list">
+          <!-- 主题 -->
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">主题</span>
+              <span class="setting-desc">选择您喜欢的主题模式</span>
+            </div>
+            <select id="setting-theme" class="setting-select">
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+              <option value="system">跟随系统</option>
+            </select>
+          </div>
+
+          <!-- 默认目标语言 -->
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">默认目标语言</span>
+              <span class="setting-desc">翻译时默认使用的目标语言</span>
+            </div>
+            <select id="setting-target-lang" class="setting-select"></select>
+          </div>
+
+          <!-- 快捷键 -->
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">快捷键</span>
+              <span class="setting-desc">启用翻译快捷键</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-shortcuts">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <!-- 缓存 -->
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">翻译缓存</span>
+              <span class="setting-desc">缓存翻译结果以加快响应速度</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-cache">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <!-- 调试模式 -->
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">调试模式</span>
+              <span class="setting-desc">启用详细日志记录</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-debug">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <!-- 一键整页翻译 -->
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">一键整页翻译</span>
+              <span class="setting-desc">点击工具栏图标直接翻译整页（右键图标可恢复面板）</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-one-click">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <!-- 清除缓存 -->
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">清除缓存</span>
+              <span class="setting-desc">删除所有已缓存的翻译结果</span>
+            </div>
+            <button id="btn-clear-cache" class="action-btn">清除</button>
+          </div>
+
+          <!-- API 统计（只读） -->
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">API 统计</span>
+              <span class="setting-desc">当前窗口期的请求与错误率</span>
+            </div>
+          </div>
+          <div id="debug-stats" class="debug-stats-panel">
+            <div class="debug-stat-row"><span>加载中...</span></div>
+          </div>
+
+          <!-- 关于 -->
+          <div class="setting-item about">
+            <div class="about-info">
+              <span class="about-title">智能翻译</span>
+              <span class="about-version">版本 1.0.0</span>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <!-- 加载遮罩 -->
     <div id="loading-overlay" class="loading-overlay hidden">

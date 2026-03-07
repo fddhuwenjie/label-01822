@@ -77,7 +77,7 @@ export function initHistoryModule(vm) {
             translatedText: entry.translatedText,
             detectedLang: entry.sourceLang
           });
-          this.showView('main');
+          this.closeAllModals();
         }
       });
     });

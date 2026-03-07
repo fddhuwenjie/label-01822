@@ -216,12 +216,25 @@ class TranslatorViewModel {
 
   // 事件绑定（仅绑定核心事件，历史/设置事件在模块加载时绑定）
   bindEvents() {
-    // 导航
-    this.elements.btnHistory.addEventListener('click', () => this.showView('history'));
-    this.elements.btnSettings.addEventListener('click', () => this.showView('settings'));
+    // 导航 - 打开弹窗
+    this.elements.btnHistory.addEventListener('click', () => this.openModal('history'));
+    this.elements.btnSettings.addEventListener('click', () => this.openModal('settings'));
     
-    document.querySelectorAll('.back-btn').forEach(btn => {
-      btn.addEventListener('click', () => this.showView('main'));
+    // 关闭弹窗
+    document.querySelectorAll('.modal-close-btn').forEach(btn => {
+      btn.addEventListener('click', () => this.closeAllModals());
+    });
+
+    // 点击遮罩关闭弹窗
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) this.closeAllModals();
+      });
+    });
+
+    // ESC 关闭弹窗
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.closeAllModals();
     });
 
     // 语言选择
@@ -254,26 +267,28 @@ class TranslatorViewModel {
     });
   }
 
-  // 视图管理（触发懒加载）
-  async showView(viewName) {
-    document.querySelectorAll('.view').forEach(view => view.classList.remove('active'));
-    
-    const view = document.getElementById(`${viewName}-view`);
-    if (view) {
-      view.classList.add('active');
-      this.setState({ currentView: viewName });
-      
-      if (viewName === 'history') {
+  // 弹窗管理
+  async openModal(name) {
+    const modal = document.getElementById(`${name}-modal`);
+    if (modal) {
+      modal.classList.add('active');
+      this.setState({ currentView: name });
+
+      if (name === 'history') {
         await this._ensureHistoryModule();
         this.loadHistory();
-      } else if (viewName === 'settings') {
+      } else if (name === 'settings') {
         await this._ensureSettingsModule();
-        // 加载调试统计
         if (this.loadDebugStats) {
           this.loadDebugStats();
         }
       }
     }
+  }
+
+  closeAllModals() {
+    document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+    this.setState({ currentView: 'main' });
   }
 
   // 翻译功能
